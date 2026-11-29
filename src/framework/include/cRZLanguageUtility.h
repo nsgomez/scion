@@ -41,17 +41,17 @@ public:
 	virtual bool GetAbbrMonthName(uint8_t month, cIGZString& outName) const;
 
 	virtual bool MakeTimeString(int32_t hour, int32_t minute, int32_t second, cIGZString& outTime) const;
-	virtual bool MakeDateString(int32_t day, int32_t month, uint32_t year, cIGZString& outDate, GZDateFormat format) const;
+	virtual bool MakeDateString(int32_t month, int32_t day, uint32_t year, cIGZString& outDate, GZDateFormat format) const;
 
 	virtual bool GetCurrencySymbol(cIGZString& outSymbol) const;
 	virtual bool DoesCurrencySymbolPrecedeAmount() const;
 	virtual bool IsSpaceBetweenCurrencySymbolAndAmount() const;
 
-	virtual bool GetDecimalSeparator(cIGZString& outSeparator) const;
 	virtual bool GetThousandSeparator(cIGZString& outSeparator) const;
+	virtual bool GetDecimalSeparator(cIGZString& outSeparator) const;
 
 	virtual bool MakeMoneyString(int64_t amount, cIGZString& outMoney, cIGZString const* currencySymbolOverride) const;
-	virtual bool MakeFormattedMoneyString(double amount, cIGZString& outMoney, cIGZString& outSymbol, cIGZString const* currencySymbolOverride) const;
+	virtual bool MakeFormattedMoneyString(double amount, cIGZString& outMoney, cIGZString const& format, cIGZString const* currencySymbolOverride) const;
 	virtual bool MakeNumberString(int64_t value, cIGZString& outNumber) const;
 	virtual bool MakeFormattedNumberString(double value, cIGZString& outNumber, cIGZString const& format) const;
 

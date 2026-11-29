@@ -35,6 +35,8 @@ enum GZDateFormat
 
 enum GZCountry
 {
+	kGZCountry_Unknown       = -1,
+	kGZCountry_Default       = 0,
 	kGZCountry_Albania       = 1,
 	kGZCountry_Argentina     = 2,
 	kGZCountry_Australia     = 3,
@@ -91,11 +93,14 @@ enum GZCountry
 	kGZCountry_UnitedStates  = 54,
 	kGZCountry_Vietnam       = 55,
 	kGZCountry_Yugoslavia    = 56, // When did they write this code??
+
+	kGZCountry_MaxLimit = kGZCountry_Yugoslavia,
+	kGZCountry_Invalid,
 };
 
 enum GZLanguage
 {
-	kGZLanguage_Invariant  = -1, // TODO: is this a good name?
+	kGZLanguage_Unknown    = -1, // TODO: is this a good name?
 	kGZLanguage_Current    = 0,
 	kGZLanguage_English    = 1,
 	kGZLanguage_English_UK = 2,
@@ -141,6 +146,9 @@ enum GZLanguage
 	kGZLanguage_Spanish_Mexican      = 42,
 	kGZLanguage_Tagalog    = 43,
 	kGZLanguage_Vietnamese = 44,
+
+	kGZLanguage_MaxLimit = kGZLanguage_Vietnamese,
+	kGZLanguage_Invalid,
 };
 
 enum GZCharacterSet
@@ -172,17 +180,17 @@ public:
 	virtual bool GetAbbrMonthName(uint8_t month, cIGZString& outName) const = 0;
 
 	virtual bool MakeTimeString(int32_t hour, int32_t minute, int32_t second, cIGZString& outTime) const = 0;
-	virtual bool MakeDateString(int32_t day, int32_t month, uint32_t year, cIGZString& outDate, GZDateFormat format) const = 0;
+	virtual bool MakeDateString(int32_t month, int32_t day, uint32_t year, cIGZString& outDate, GZDateFormat format) const = 0;
 
 	virtual bool GetCurrencySymbol(cIGZString& outSymbol) const = 0;
 	virtual bool DoesCurrencySymbolPrecedeAmount() const = 0;
 	virtual bool IsSpaceBetweenCurrencySymbolAndAmount() const = 0;
 
-	virtual bool GetDecimalSeparator(cIGZString& outSeparator) const = 0;
 	virtual bool GetThousandSeparator(cIGZString& outSeparator) const = 0;
+	virtual bool GetDecimalSeparator(cIGZString& outSeparator) const = 0;
 
 	virtual bool MakeMoneyString(int64_t amount, cIGZString& outMoney, cIGZString const* currencySymbolOverride) const = 0;
-	virtual bool MakeFormattedMoneyString(double amount, cIGZString& outMoney, cIGZString& outSymbol, cIGZString const* currencySymbolOverride) const = 0;
+	virtual bool MakeFormattedMoneyString(double amount, cIGZString& outMoney, cIGZString const& format, cIGZString const* currencySymbolOverride) const = 0;
 	virtual bool MakeNumberString(int64_t value, cIGZString& outNumber) const = 0;
 	virtual bool MakeFormattedNumberString(double value, cIGZString& outNumber, cIGZString const& format) const = 0;
 

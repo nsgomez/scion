@@ -37,13 +37,13 @@ bool cRZLanguageUtility::QueryInterface(GZIID iid, void** outPtr)
 {
 	switch (iid)
 	{
-	case GZIID_cIGZUnknown:
-		*outPtr = static_cast<cIGZUnknown*>(this);
+	case GZIID_cIGZLanguageUtility:
+		*outPtr = static_cast<cIGZLanguageUtility*>(this);
 		AddRef();
 		return true;
 
-	case GZIID_cIGZLanguageUtility:
-		*outPtr = static_cast<cIGZLanguageUtility*>(this);
+	case GZIID_cIGZUnknown:
+		*outPtr = static_cast<cIGZUnknown*>(this);
 		AddRef();
 		return true;
 	}
@@ -67,7 +67,7 @@ uint32_t cRZLanguageUtility::Release()
 	return 0;
 }
 
-static void ConvertUTF8StringToDestinationFormat(cIGZString& str)
+void ConvertUTF8StringToDestinationFormat(cIGZString& str)
 {
 	GZCodePage const codePage = GetCurrentFrameworkCodePage();
 	if (codePage == kGZCodePageANSI)
@@ -631,9 +631,9 @@ bool cRZLanguageUtility::GetMonthName(uint8_t month, cIGZString& outName) const
 		case 6: outName.FromChar("juin"); break;
 		case 7: outName.FromChar("juillet"); break;
 		case 8: outName.FromChar("Ao\xfbt"); break;
-		case 9: outName.FromChar("september"); break;
-		case 10: outName.FromChar("october"); break;
-		case 11: outName.FromChar("november"); break;
+		case 9: outName.FromChar("septembre"); break;
+		case 10: outName.FromChar("octobre"); break;
+		case 11: outName.FromChar("novembre"); break;
 		case 12: outName.FromChar("D\xe9" "cembre"); break;
 		}
 		break;
@@ -1453,7 +1453,7 @@ bool cRZLanguageUtility::MakeTimeString(int32_t hour, int32_t minute, int32_t se
 	return true;
 }
 
-bool cRZLanguageUtility::MakeDateString(int32_t day, int32_t month, uint32_t year, cIGZString& outDate, GZDateFormat format) const
+bool cRZLanguageUtility::MakeDateString(int32_t month, int32_t day, uint32_t year, cIGZString& outDate, GZDateFormat format) const
 {
 	cRZString result;
 
@@ -1493,27 +1493,27 @@ bool cRZLanguageUtility::MakeDateString(int32_t day, int32_t month, uint32_t yea
 		switch (format)
 		{
 		case kGZDateFormat_FullNumeric:
-			result.Sprintf("%u-%u-%s", day, month, yearStr.ToChar());
+			result.Sprintf("%u-%u-%s", day, month, yearStr.c_str());
 			break;
 
 		case kGZDateFormat_MonthYearNumeric:
-			result.Sprintf("%u-%s", month, yearStr.ToChar());
+			result.Sprintf("%u-%s", month, yearStr.c_str());
 			break;
 
 		case kGZDateFormat_NamedMonthWithDay:
-			result.Sprintf("%u %s, %s", day, monthName.ToChar(), yearStr.ToChar());
+			result.Sprintf("%u %s, %s", day, monthName.c_str(), yearStr.c_str());
 			break;
 
 		case kGZDateFormat_NamedMonth:
-			result.Sprintf("%s %s", monthName.ToChar(), yearStr.ToChar());
+			result.Sprintf("%s %s", monthName.c_str(), yearStr.c_str());
 			break;
 
 		case kGZDateFormat_AbbreviatedMonthWithDay:
-			result.Sprintf("%u %s., %s", day, monthAbbr.ToChar(), yearStr.ToChar());
+			result.Sprintf("%u %s., %s", day, monthAbbr.c_str(), yearStr.c_str());
 			break;
 
 		case kGZDateFormat_AbbreviatedMonth:
-			result.Sprintf("%s. %s", monthAbbr.ToChar(), yearStr.ToChar());
+			result.Sprintf("%s. %s", monthAbbr.c_str(), yearStr.c_str());
 			break;
 
 		default:
@@ -1529,27 +1529,27 @@ bool cRZLanguageUtility::MakeDateString(int32_t day, int32_t month, uint32_t yea
 		switch (format)
 		{
 		case kGZDateFormat_FullNumeric:
-			result.Sprintf("%u.%u.%s", day, month, yearStr.ToChar());
+			result.Sprintf("%u.%u.%s", day, month, yearStr.c_str());
 			break;
 
 		case kGZDateFormat_MonthYearNumeric:
-			result.Sprintf("%u.%s", month, yearStr.ToChar());
+			result.Sprintf("%u.%s", month, yearStr.c_str());
 			break;
 
 		case kGZDateFormat_NamedMonthWithDay:
-			result.Sprintf("%u %s, %s", day, monthName.ToChar(), yearStr.ToChar());
+			result.Sprintf("%u %s, %s", day, monthName.c_str(), yearStr.c_str());
 			break;
 
 		case kGZDateFormat_NamedMonth:
-			result.Sprintf("%s %s", monthName.ToChar(), yearStr.ToChar());
+			result.Sprintf("%s %s", monthName.c_str(), yearStr.c_str());
 			break;
 
 		case kGZDateFormat_AbbreviatedMonthWithDay:
-			result.Sprintf("%u %s., %s", day, monthAbbr.ToChar(), yearStr.ToChar());
+			result.Sprintf("%u %s., %s", day, monthAbbr.c_str(), yearStr.c_str());
 			break;
 
 		case kGZDateFormat_AbbreviatedMonth:
-			result.Sprintf("%s. %s", monthAbbr.ToChar(), yearStr.ToChar());
+			result.Sprintf("%s. %s", monthAbbr.c_str(), yearStr.c_str());
 			break;
 
 		default:
@@ -1564,27 +1564,27 @@ bool cRZLanguageUtility::MakeDateString(int32_t day, int32_t month, uint32_t yea
 		switch (format)
 		{
 		case kGZDateFormat_FullNumeric:
-			result.Sprintf("%s-%u-%u", yearStr.ToChar(), month, day);
+			result.Sprintf("%s-%u-%u", yearStr.c_str(), month, day);
 			break;
 
 		case kGZDateFormat_MonthYearNumeric:
-			result.Sprintf("%s-%u", yearStr.ToChar(), month);
+			result.Sprintf("%s-%u", yearStr.c_str(), month);
 			break;
 
 		case kGZDateFormat_NamedMonthWithDay:
-			result.Sprintf("%s %s %u", yearStr.ToChar(), monthName.ToChar(), day);
+			result.Sprintf("%s %s %u", yearStr.c_str(), monthName.c_str(), day);
 			break;
 
 		case kGZDateFormat_NamedMonth:
-			result.Sprintf("%s %s", yearStr.ToChar(), monthName.ToChar());
+			result.Sprintf("%s %s", yearStr.c_str(), monthName.c_str());
 			break;
 
 		case kGZDateFormat_AbbreviatedMonthWithDay:
-			result.Sprintf("%s %s %u", yearStr.ToChar(), monthAbbr.ToChar(), day);
+			result.Sprintf("%s %s %u", yearStr.c_str(), monthAbbr.c_str(), day);
 			break;
 
 		case kGZDateFormat_AbbreviatedMonth:
-			result.Sprintf("%s %s", yearStr.ToChar(), monthAbbr.ToChar());
+			result.Sprintf("%s %s", yearStr.c_str(), monthAbbr.c_str());
 			break;
 
 		default:
@@ -1597,27 +1597,27 @@ bool cRZLanguageUtility::MakeDateString(int32_t day, int32_t month, uint32_t yea
 		switch (format)
 		{
 		case kGZDateFormat_FullNumeric:
-			result.Sprintf("%s/%u/%u", yearStr.ToChar(), month, day);
+			result.Sprintf("%s/%u/%u", yearStr.c_str(), month, day);
 			break;
 
 		case kGZDateFormat_MonthYearNumeric:
-			result.Sprintf("%s/%u", yearStr.ToChar(), month);
+			result.Sprintf("%s/%u", yearStr.c_str(), month);
 			break;
 
 		case kGZDateFormat_NamedMonthWithDay:
-			result.Sprintf("%s.%s.%u", yearStr.ToChar(), monthName.ToChar(), day);
+			result.Sprintf("%s.%s.%u", yearStr.c_str(), monthName.c_str(), day);
 			break;
 
 		case kGZDateFormat_NamedMonth:
-			result.Sprintf("%s.%s", yearStr.ToChar(), monthName.ToChar());
+			result.Sprintf("%s.%s", yearStr.c_str(), monthName.c_str());
 			break;
 
 		case kGZDateFormat_AbbreviatedMonthWithDay:
-			result.Sprintf("%s.%s.%u", yearStr.ToChar(), monthAbbr.ToChar(), day);
+			result.Sprintf("%s.%s.%u", yearStr.c_str(), monthAbbr.c_str(), day);
 			break;
 
 		case kGZDateFormat_AbbreviatedMonth:
-			result.Sprintf("%s.%s", yearStr.ToChar(), monthAbbr.ToChar());
+			result.Sprintf("%s.%s", yearStr.c_str(), monthAbbr.c_str());
 			break;
 
 		default:
@@ -1626,33 +1626,33 @@ bool cRZLanguageUtility::MakeDateString(int32_t day, int32_t month, uint32_t yea
 
 		break;
 
-	case kGZLanguage_Invariant:
+	case kGZLanguage_Unknown:
 	case kGZLanguage_Current:
 	case kGZLanguage_English:
 		switch (format)
 		{
 		case kGZDateFormat_FullNumeric:
-			result.Sprintf("%u/%u/%s", month, day, yearStr.ToChar());
+			result.Sprintf("%u/%u/%s", month, day, yearStr.c_str());
 			break;
 
 		case kGZDateFormat_MonthYearNumeric:
-			result.Sprintf("%u/%s", month, yearStr.ToChar());
+			result.Sprintf("%u/%s", month, yearStr.c_str());
 			break;
 
 		case kGZDateFormat_NamedMonthWithDay:
-			result.Sprintf("%s %u, %s", monthName.ToChar(), day, yearStr.ToChar());
+			result.Sprintf("%s %u, %s", monthName.c_str(), day, yearStr.c_str());
 			break;
 
 		case kGZDateFormat_NamedMonth:
-			result.Sprintf("%s %s", monthName.ToChar(), yearStr.ToChar());
+			result.Sprintf("%s %s", monthName.c_str(), yearStr.c_str());
 			break;
 
 		case kGZDateFormat_AbbreviatedMonthWithDay:
-			result.Sprintf("%s. %u, %s", monthAbbr.ToChar(), day, yearStr.ToChar());
+			result.Sprintf("%s. %u, %s", monthAbbr.c_str(), day, yearStr.c_str());
 			break;
 
 		case kGZDateFormat_AbbreviatedMonth:
-			result.Sprintf("%s. %s", monthAbbr.ToChar(), yearStr.ToChar());
+			result.Sprintf("%s. %s", monthAbbr.c_str(), yearStr.c_str());
 			break;
 
 		default:
@@ -1671,27 +1671,27 @@ bool cRZLanguageUtility::MakeDateString(int32_t day, int32_t month, uint32_t yea
 		switch (format)
 		{
 		case kGZDateFormat_FullNumeric:
-			result.Sprintf("%u/%u/%s", day, month, yearStr.ToChar());
+			result.Sprintf("%u/%u/%s", day, month, yearStr.c_str());
 			break;
 
 		case kGZDateFormat_MonthYearNumeric:
-			result.Sprintf("%u/%s", month, yearStr.ToChar());
+			result.Sprintf("%u/%s", month, yearStr.c_str());
 			break;
 
 		case kGZDateFormat_NamedMonthWithDay:
-			result.Sprintf("%u %s, %s", day, monthName.ToChar(), yearStr.ToChar());
+			result.Sprintf("%u %s, %s", day, monthName.c_str(), yearStr.c_str());
 			break;
 
 		case kGZDateFormat_NamedMonth:
-			result.Sprintf("%s %s", monthName.ToChar(), yearStr.ToChar());
+			result.Sprintf("%s %s", monthName.c_str(), yearStr.c_str());
 			break;
 
 		case kGZDateFormat_AbbreviatedMonthWithDay:
-			result.Sprintf("%u %s., %s", day, monthAbbr.ToChar(), yearStr.ToChar());
+			result.Sprintf("%u %s., %s", day, monthAbbr.c_str(), yearStr.c_str());
 			break;
 
 		case kGZDateFormat_AbbreviatedMonth:
-			result.Sprintf("%s. %s", monthAbbr.ToChar(), yearStr.ToChar());
+			result.Sprintf("%s. %s", monthAbbr.c_str(), yearStr.c_str());
 			break;
 
 		default:
@@ -1704,27 +1704,27 @@ bool cRZLanguageUtility::MakeDateString(int32_t day, int32_t month, uint32_t yea
 		switch (format)
 		{
 		case kGZDateFormat_FullNumeric:
-			result.Sprintf("%u/%u/%s", month, day, yearStr.ToChar());
+			result.Sprintf("%u/%u/%s", month, day, yearStr.c_str());
 			break;
 
 		case kGZDateFormat_MonthYearNumeric:
-			result.Sprintf("%u/%s", month, yearStr.ToChar());
+			result.Sprintf("%u/%s", month, yearStr.c_str());
 			break;
 
 		case kGZDateFormat_NamedMonthWithDay:
-			result.Sprintf("%s %u, %s", monthName.ToChar(), day, yearStr.ToChar());
+			result.Sprintf("%s %u, %s", monthName.c_str(), day, yearStr.c_str());
 			break;
 
 		case kGZDateFormat_NamedMonth:
-			result.Sprintf("%s %s", monthName.ToChar(), yearStr.ToChar());
+			result.Sprintf("%s %s", monthName.c_str(), yearStr.c_str());
 			break;
 
 		case kGZDateFormat_AbbreviatedMonthWithDay:
-			result.Sprintf("%s. %u, %s", monthAbbr.ToChar(), day, yearStr.ToChar());
+			result.Sprintf("%s. %u, %s", monthAbbr.c_str(), day, yearStr.c_str());
 			break;
 
 		case kGZDateFormat_AbbreviatedMonth:
-			result.Sprintf("%s. %s", monthAbbr.ToChar(), yearStr.ToChar());
+			result.Sprintf("%s. %s", monthAbbr.c_str(), yearStr.c_str());
 			break;
 
 		default:
@@ -1767,7 +1767,7 @@ bool cRZLanguageUtility::GetCurrencySymbol(cIGZString& outSymbol) const
 		case kGZLanguage_Portuguese:
 		case kGZLanguage_Greek:
 		case kGZLanguage_French_Belgian:
-			outSymbol.FromChar("\xe2\x82\xac");
+			outSymbol.FromChar("\xe2,\x82,\xac");
 			break;
 
 		case kGZLanguage_Swedish:
@@ -1799,11 +1799,6 @@ bool cRZLanguageUtility::GetCurrencySymbol(cIGZString& outSymbol) const
 			outSymbol.FromChar("\\");
 			break;
 
-		case kGZLanguage_Hindi:
-		case kGZLanguage_Arabic:
-		case kGZLanguage_Bulgarian:
-		case kGZLanguage_Cyrillic:
-		case kGZLanguage_Ukrainian:
 		case kGZLanguage_Czech:
 			outSymbol.FromChar("K\xc4\x8d\x7b");
 			break;
@@ -1863,9 +1858,34 @@ bool cRZLanguageUtility::DoesCurrencySymbolPrecedeAmount() const
 	case kGZLanguage_Chinese_Traditional:
 	case kGZLanguage_Thai:
 	case kGZLanguage_Korean:
+	case kGZLanguage_Turkish:
+	case kGZLanguage_Portuguese_Brazilian:
+		return true;
+
+	case kGZLanguage_French:
+	case kGZLanguage_German:
+	case kGZLanguage_Spanish:
+	case kGZLanguage_Swedish:
+	case kGZLanguage_Finnish:
+	case kGZLanguage_Russian:
+	case kGZLanguage_Portuguese:
+	case kGZLanguage_Polish:
+	case kGZLanguage_Czech:
+	case kGZLanguage_Greek:
+	case kGZLanguage_Hungarian:
+	case kGZLanguage_Icelandic:
+	case kGZLanguage_Romanian:
+	case kGZLanguage_Albanian:
+		return false;
+
+	case kGZLanguage_Hindi:
 	case kGZLanguage_Arabic:
 	case kGZLanguage_Bulgarian:
-		return true;
+	case kGZLanguage_Cyrillic:
+	case kGZLanguage_Ukrainian:
+	case kGZLanguage_Latin:
+	case kGZLanguage_Slovak:
+		return false;
 
 	default:
 		return false;
@@ -1887,6 +1907,36 @@ bool cRZLanguageUtility::IsSpaceBetweenCurrencySymbolAndAmount() const
 	case kGZLanguage_Korean:
 		return false;
 
+	case kGZLanguage_French:
+	case kGZLanguage_German:
+	case kGZLanguage_Italian:
+	case kGZLanguage_Spanish:
+	case kGZLanguage_Dutch:
+	case kGZLanguage_Danish:
+	case kGZLanguage_Swedish:
+	case kGZLanguage_Finnish:
+	case kGZLanguage_Russian:
+	case kGZLanguage_Portuguese:
+	case kGZLanguage_Polish:
+	case kGZLanguage_Portuguese_Brazilian:
+		return true;
+
+	case kGZLanguage_Hindi:
+	case kGZLanguage_Arabic:
+	case kGZLanguage_Bulgarian:
+	case kGZLanguage_Cyrillic:
+	case kGZLanguage_Ukrainian:
+	case kGZLanguage_Czech:
+	case kGZLanguage_Greek:
+	case kGZLanguage_Hungarian:
+	case kGZLanguage_Icelandic:
+	case kGZLanguage_Romanian:
+	case kGZLanguage_Latin:
+	case kGZLanguage_Slovak:
+	case kGZLanguage_Albanian:
+	case kGZLanguage_Turkish:
+		return true;
+
 	default:
 		return true;
 	}
@@ -1894,6 +1944,8 @@ bool cRZLanguageUtility::IsSpaceBetweenCurrencySymbolAndAmount() const
 
 bool cRZLanguageUtility::GetDecimalSeparator(cIGZString& outSeparator) const
 {
+	bool result;
+
 	switch (mLanguage)
 	{
 	case kGZLanguage_English:
@@ -1904,8 +1956,8 @@ bool cRZLanguageUtility::GetDecimalSeparator(cIGZString& outSeparator) const
 	case kGZLanguage_Chinese_Traditional:
 	case kGZLanguage_Thai:
 	case kGZLanguage_Korean:
-		outSeparator.FromChar(",");
-		return true;
+		result = true;
+		break;
 
 	case kGZLanguage_French:
 	case kGZLanguage_German:
@@ -1920,17 +1972,36 @@ bool cRZLanguageUtility::GetDecimalSeparator(cIGZString& outSeparator) const
 	case kGZLanguage_Portuguese:
 	case kGZLanguage_Polish:
 	case kGZLanguage_Portuguese_Brazilian:
-		outSeparator.FromChar(".");
+		outSeparator.FromChar(",");
 		return true;
 
+	case kGZLanguage_Hindi:
+	case kGZLanguage_Arabic:
+	case kGZLanguage_Bulgarian:
+	case kGZLanguage_Cyrillic:
+	case kGZLanguage_Ukrainian:
+	case kGZLanguage_Czech:
+	case kGZLanguage_Greek:
+	case kGZLanguage_Hungarian:
+	case kGZLanguage_Icelandic:
+	case kGZLanguage_Romanian:
+	case kGZLanguage_Latin:
+	case kGZLanguage_Slovak:
+	case kGZLanguage_Albanian:
+	case kGZLanguage_Turkish:
 	default:
-		outSeparator.FromChar(",");
-		return false;
+		result = false;
+		break;
 	}
+
+	outSeparator.FromChar(".");
+	return result;
 }
 
 bool cRZLanguageUtility::GetThousandSeparator(cIGZString& outSeparator) const
 {
+	bool result;
+
 	switch (mLanguage)
 	{
 	case kGZLanguage_English:
@@ -1941,8 +2012,8 @@ bool cRZLanguageUtility::GetThousandSeparator(cIGZString& outSeparator) const
 	case kGZLanguage_Chinese_Traditional:
 	case kGZLanguage_Thai:
 	case kGZLanguage_Korean:
-		outSeparator.FromChar(".");
-		return true;
+		result = true;
+		break;
 
 	case kGZLanguage_French:
 	case kGZLanguage_German:
@@ -1954,25 +2025,42 @@ bool cRZLanguageUtility::GetThousandSeparator(cIGZString& outSeparator) const
 	case kGZLanguage_Russian:
 	case kGZLanguage_Portuguese:
 	case kGZLanguage_Portuguese_Brazilian:
-		outSeparator.FromChar(",");
+		outSeparator.FromChar(".");
 		return true;
 
 	case kGZLanguage_Norwegian:
 	case kGZLanguage_Finnish:
 	case kGZLanguage_Polish:
-		outSeparator.FromChar(mNonBreakingSpace.Data(), mNonBreakingSpace.Strlen());
+		outSeparator.FromChar(mNonBreakingSpace.c_str(), mNonBreakingSpace.length());
 		return true;
 
+	case kGZLanguage_Hindi:
+	case kGZLanguage_Arabic:
+	case kGZLanguage_Bulgarian:
+	case kGZLanguage_Cyrillic:
+	case kGZLanguage_Ukrainian:
+	case kGZLanguage_Czech:
+	case kGZLanguage_Greek:
+	case kGZLanguage_Hungarian:
+	case kGZLanguage_Icelandic:
+	case kGZLanguage_Romanian:
+	case kGZLanguage_Latin:
+	case kGZLanguage_Slovak:
+	case kGZLanguage_Albanian:
+	case kGZLanguage_Turkish:
 	default:
-		outSeparator.FromChar(".");
-		return false;
+		result = false;
+		break;
 	}
+
+	outSeparator.FromChar(",");
+	return result;
 }
 
 bool cRZLanguageUtility::MakeMoneyString(int64_t amount, cIGZString& outMoney, cIGZString const* currencySymbolOverride) const
 {
 	cRZString rawDigits;
-	cRZString decimalSeparator(".");
+	cRZString thousandSeparator(",");
 	cRZString numericPart;
 	cRZString money;
 	cRZString symbol;
@@ -1987,9 +2075,9 @@ bool cRZLanguageUtility::MakeMoneyString(int64_t amount, cIGZString& outMoney, c
 
 	// Put together the place-separated number part of the string (e.g. "1,000,000")
 	rawDigits.Sprintf("%lld", amount);
-	GetDecimalSeparator(decimalSeparator);
+	GetThousandSeparator(thousandSeparator);
 
-	int32_t const digitCount = rawDigits.Strlen();
+	int32_t const digitCount = (int32_t)rawDigits.length();
 	int32_t i = digitCount;
 
 	while (i > 3)
@@ -2001,7 +2089,7 @@ bool cRZLanguageUtility::MakeMoneyString(int64_t amount, cIGZString& outMoney, c
 		}
 
 		numericPart += rawDigits.Mid(digitCount - i, decimalPlace);
-		numericPart += decimalSeparator;
+		numericPart += thousandSeparator;
 
 		i -= decimalPlace;
 	}
@@ -2095,10 +2183,123 @@ bool cRZLanguageUtility::MakeMoneyString(int64_t amount, cIGZString& outMoney, c
 	return true;
 }
 
-bool cRZLanguageUtility::MakeFormattedMoneyString(double amount, cIGZString& outMoney, cIGZString& outSymbol, cIGZString const* currencySymbolOverride) const
+bool cRZLanguageUtility::MakeFormattedMoneyString(double amount, cIGZString& outMoney, cIGZString const& format, cIGZString const* currencySymbolOverride) const
 {
-	// TODO
-	return false;
+	outMoney.Erase();
+
+	cRZString prefix;
+	cRZString numberFormat;
+	cRZString suffix;
+
+	uint32_t length = format.Strlen();
+	uint32_t position = format.Find("%");
+	if (position == -1)
+	{
+		return false;
+	}
+
+	length -= 2;
+	while (position < length && format.ToChar()[position + 1] == '%')
+	{
+		position += 2;
+		position = format.Find("%", position);
+
+		if (position == -1)
+		{
+			break;
+		}
+	}
+
+	if (position == -1)
+	{
+		return false;
+	}
+
+	if (position > 0)
+	{
+		prefix.FromChar(format.ToChar(), position);
+	}
+
+	numberFormat.FromChar(format.ToChar() + position);
+
+	uint32_t convIndex = numberFormat.find_first_of("fegEGcCdiouxXnpsSlLIh", 0);
+	if (convIndex == -1)
+	{
+		return false;
+	}
+
+	if (strchr("fegEG", numberFormat.ToChar()[convIndex]) == NULL)
+	{
+		return false;
+	}
+
+	convIndex++;
+	suffix.FromChar(numberFormat.ToChar() + convIndex);
+	numberFormat.Erase(convIndex);
+
+	uint32_t literalPctIndex = prefix.Find("%%", 1, true);
+	while (literalPctIndex != -1)
+	{
+		prefix.Erase(literalPctIndex, 1);
+		literalPctIndex = prefix.Find("%%", literalPctIndex + 1, true);
+	}
+
+	literalPctIndex = suffix.Find("%%", 1, true);
+	while (literalPctIndex != -1)
+	{
+		suffix.Erase(literalPctIndex, 1);
+		literalPctIndex = suffix.Find("%%", literalPctIndex + 1, true);
+	}
+
+	cRZString number;
+	number.Sprintf(numberFormat.ToChar(), amount > 0.0 ? amount : -amount);
+
+	cRZString separator;
+	GetThousandSeparator(separator);
+
+	if (!separator.empty())
+	{
+		uint32_t lengthOfNumberStr = number.find_first_not_of("0123456789 ");
+		if (lengthOfNumberStr == -1)
+		{
+			lengthOfNumberStr = number.Strlen();
+		}
+
+		for (int32_t i = (int32_t)lengthOfNumberStr - 3; i > 0; i -= 3)
+		{
+			if (number.ToChar()[i - 1] == ' ')
+			{
+				break;
+			}
+
+			number.Insert(i, separator);
+		}
+	}
+
+	cRZString moneyStr;
+	bool succeeded;
+
+	if (amount < 0.0)
+	{
+		succeeded = MakeMoneyString(-1, moneyStr, currencySymbolOverride);
+	}
+	else
+	{
+		succeeded = MakeMoneyString(1, moneyStr, currencySymbolOverride);
+	}
+
+	if (!succeeded)
+	{
+		return false;
+	}
+
+	outMoney.Append(prefix);
+	uint32_t numberIndex = moneyStr.Find("1", 0, true);
+	moneyStr.Replace(numberIndex, number.ToChar(), 1);
+	outMoney.Append(moneyStr);
+	outMoney.Append(suffix);
+
+	return true;
 }
 
 bool cRZLanguageUtility::MakeNumberString(int64_t value, cIGZString& outNumber) const
@@ -2117,7 +2318,7 @@ bool cRZLanguageUtility::MakeNumberString(int64_t value, cIGZString& outNumber) 
 	}
 
 	digits.Sprintf("%lld", value);
-	GetDecimalSeparator(separator);
+	GetThousandSeparator(separator);
 
 	int32_t const length = digits.Strlen();
 	int32_t i = length;
@@ -2190,7 +2391,7 @@ void cRZLanguageUtility::ConvertToLowerCase(cIGZString const& src, cIGZString& d
 	cRZString convertedSrc;
 	ConvertStringEncoding(src, convertedSrc, kGZCodePageSystem);
 
-	CharLowerBuff(const_cast<char*>(convertedSrc.Data()), dest.Strlen());
+	CharLowerBuff(const_cast<char*>(convertedSrc.c_str()), dest.Strlen());
 	ConvertStringEncoding(convertedSrc, kGZCodePageSystem, dest);
 }
 
@@ -2199,7 +2400,7 @@ void cRZLanguageUtility::ConvertToUpperCase(cIGZString const& src, cIGZString& d
 	cRZString convertedSrc;
 	ConvertStringEncoding(src, convertedSrc, kGZCodePageSystem);
 
-	CharUpperBuff(const_cast<char*>(convertedSrc.Data()), dest.Strlen());
+	CharUpperBuff(const_cast<char*>(convertedSrc.c_str()), dest.Strlen());
 	ConvertStringEncoding(convertedSrc, kGZCodePageSystem, dest);
 }
 
@@ -2214,10 +2415,10 @@ int32_t cRZLanguageUtility::CompareStrings(cIGZString const& first, cIGZString c
 	int32_t result = CompareString(
 		LOCALE_USER_DEFAULT,
 		(caseSensitive ? 0 : NORM_IGNORECASE),
-		firstConverted.Data(),
-		firstConverted.Strlen(),
-		secondConverted.Data(),
-		secondConverted.Strlen());
+		firstConverted.c_str(),
+		firstConverted.length(),
+		secondConverted.c_str(),
+		secondConverted.length());
 
 	// WinAPI CompareString uses 1 for LESS_THAN, 2 for EQUAL, and 3 for GREATER_THAN.
 	// This API is expecting strcmp-style values of (-1: less, 0: equal, 1: greater)
@@ -2396,7 +2597,12 @@ bool cRZLanguageUtility::DoesLanguageUseCharacterSet(GZCharacterSet characterSet
 
 bool cRZLanguageUtility::GetLanguageRoadDrivingSide() const
 {
-	return !(mLanguage == kGZLanguage_English_UK || mLanguage == kGZLanguage_Japanese);
+	if (mLanguage == kGZLanguage_English_UK || mLanguage == kGZLanguage_Japanese)
+	{
+		return false;
+	}
+
+	return true;
 }
 
 bool cRZLanguageUtility::GetMeasurementSystem() const
@@ -2407,10 +2613,17 @@ bool cRZLanguageUtility::GetMeasurementSystem() const
 
 bool cRZLanguageUtility::AreFirstAndLastNamesReversed() const
 {
-	return mLanguage == kGZLanguage_Japanese
-		|| mLanguage == kGZLanguage_Chinese_Simplified
-		|| mLanguage == kGZLanguage_Chinese_Traditional
-		|| mLanguage == kGZLanguage_Korean;
+	switch (mLanguage)
+	{
+	case kGZLanguage_Japanese:
+	case kGZLanguage_Chinese_Simplified:
+	case kGZLanguage_Chinese_Traditional:
+	case kGZLanguage_Korean:
+		return true;
+
+	default:
+		return false;
+	}
 }
 
 bool cRZLanguageUtility::DoesLanguageUseInputMethodEditing() const
@@ -2418,7 +2631,8 @@ bool cRZLanguageUtility::DoesLanguageUseInputMethodEditing() const
 	return mLanguage == kGZLanguage_Japanese
 		|| mLanguage == kGZLanguage_Chinese_Simplified
 		|| mLanguage == kGZLanguage_Chinese_Traditional
-		|| mLanguage == kGZLanguage_Korean;
+		|| mLanguage == kGZLanguage_Korean
+		|| mLanguage == kGZLanguage_Thai;
 }
 
 bool cRZLanguageUtility::DoesLanguageUseMultiByteCharacters() const

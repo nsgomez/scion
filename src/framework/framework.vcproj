@@ -66,7 +66,7 @@
 			ConfigurationType="2"
 			CharacterSet="2"
 			ManagedExtensions="FALSE"
-			WholeProgramOptimization="FALSE">
+			WholeProgramOptimization="TRUE">
 			<Tool
 				Name="VCCLCompilerTool"
 				Optimization="2"
@@ -303,6 +303,9 @@
 			</File>
 			<File
 				RelativePath=".\src\cRZKeyboard.cpp">
+			</File>
+			<File
+				RelativePath=".\src\cRZLanguageManager.cpp">
 			</File>
 			<File
 				RelativePath=".\src\cRZLanguageUtility.cpp">
@@ -779,6 +782,9 @@
 			</File>
 			<File
 				RelativePath=".\include\cRZKeyboard.h">
+			</File>
+			<File
+				RelativePath=".\include\cRZLanguageManager.h">
 			</File>
 			<File
 				RelativePath=".\include\cRZLanguageUtility.h">
