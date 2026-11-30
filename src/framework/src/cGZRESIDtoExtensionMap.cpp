@@ -92,8 +92,6 @@ void cGZRESIDtoExtensionMap::EraseAll()
 void cGZRESIDtoExtensionMap::Copy(cIGZPersistRESIDtoExtensionMap* other)
 {
 	EraseAll();
-
-	// TODO: is this really what the game is doing??
 	cGZRESIDtoExtensionMap* otherAsMap = reinterpret_cast<cGZRESIDtoExtensionMap*>(other);
 
 	std::map<uint32_t, cRZString>::iterator end = otherAsMap->mExtensionMap.end();

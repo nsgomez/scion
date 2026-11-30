@@ -1091,7 +1091,7 @@ bool cGZDBSegmentDirectoryFiles::BuildKeyList()
 		std::list<cRZString>::iterator end = fileList.end();
 		for (std::list<cRZString>::iterator it = fileList.begin(); it != end; it++)
 		{
-			_splitpath(it->ToChar(), drive, dir, fname, ext);
+			Splitpath(it->ToChar(), drive, dir, fname, ext);
 			fileName = cRZString(fname);
 
 			if (ext[0] != '\0')

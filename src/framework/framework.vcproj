@@ -329,6 +329,9 @@
 				RelativePath=".\src\cRZOStream.cpp">
 			</File>
 			<File
+				RelativePath=".\src\cRZPath.cpp">
+			</File>
+			<File
 				RelativePath=".\src\cRZRandom.cpp">
 			</File>
 			<File
@@ -393,6 +396,9 @@
 			</File>
 			<File
 				RelativePath=".\src\SharedMemoryPointer.cpp">
+			</File>
+			<File
+				RelativePath=".\src\W32DirectoryHelpers.cpp">
 			</File>
 			<File
 				RelativePath=".\src\W32FileHelpers.cpp">
@@ -808,6 +814,9 @@
 				RelativePath=".\include\cRZOStream.h">
 			</File>
 			<File
+				RelativePath=".\include\cRZPath.h">
+			</File>
+			<File
 				RelativePath=".\include\cRZPoint.h">
 			</File>
 			<File
@@ -890,6 +899,9 @@
 			</File>
 			<File
 				RelativePath=".\include\SignalPlatformData.h">
+			</File>
+			<File
+				RelativePath=".\include\W32DirectoryHelpers.h">
 			</File>
 			<File
 				RelativePath=".\include\W32FileHelpers.h">

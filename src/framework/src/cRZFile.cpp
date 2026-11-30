@@ -21,6 +21,7 @@
 #include <Windows.h>
 
 #include "cRZFile.h"
+#include "RZPathUtil.h"
 #include "RZStringUtil.h"
 #include "W32FileHelpers.h"
 
@@ -1013,7 +1014,7 @@ bool cRZFile::MakeTempFileName(cIGZString const& prefix, cIGZString& name, cIGZS
 
 	for (int32_t i = 0; i < 10000; i++)
 	{
-		cRZString tmp; // TODO: unused?
+		cRZString tmp; // FUTURE: unused in game
 		tmpName.Sprintf("%s%s%d%s", prefix.ToChar(), originalName.begin(), seedNum, suffixStr.begin());
 
 		cRZFile newFile(tmpName);
@@ -1184,6 +1185,7 @@ bool cRZFile::SetAttribute(cIGZString const& path, uint32_t attributesToSet, boo
 
 	if (gW32FileHelpers.GetFileAttributesW == NULL || gW32FileHelpers.SetFileAttributesW == NULL)
 	{
+		cRZString tmp; // FUTURE: unused
 		ConvertStringEncoding(path, str, kGZCodePageSystem);
 		attributes = GetFileAttributes(str.c_str());
 	}
@@ -1198,46 +1200,48 @@ bool cRZFile::SetAttribute(cIGZString const& path, uint32_t attributesToSet, boo
 		newAttributes = value ? (newAttributes & ~FILE_ATTRIBUTE_READONLY) : (newAttributes | FILE_ATTRIBUTE_READONLY);
 	}
 
-	if ((attributesToSet & RZFileAttributeDirectory) != 0 || (attributesToSet & RZFileAttributeSymbolicLink) != 0)
+	if ((attributesToSet & RZFileAttributeDirectory) == 0 && (attributesToSet & RZFileAttributeSymbolicLink) == 0)
 	{
-		return false;
-	}
+		if ((attributesToSet & RZFileAttributeArchive) != 0)
+		{
+			newAttributes = value ? (newAttributes | FILE_ATTRIBUTE_ARCHIVE) : (newAttributes & ~FILE_ATTRIBUTE_ARCHIVE);
+		}
 
-	if ((attributesToSet & RZFileAttributeArchive) != 0)
-	{
-		newAttributes = value ? (newAttributes | FILE_ATTRIBUTE_ARCHIVE) : (newAttributes & ~FILE_ATTRIBUTE_ARCHIVE);
-	}
+		if ((attributesToSet & RZFileAttributeHidden) != 0)
+		{
+			newAttributes = value ? (newAttributes | FILE_ATTRIBUTE_HIDDEN) : (newAttributes & ~FILE_ATTRIBUTE_HIDDEN);
+		}
 
-	if ((attributesToSet & RZFileAttributeHidden) != 0)
-	{
-		newAttributes = value ? (newAttributes | FILE_ATTRIBUTE_HIDDEN) : (newAttributes & ~FILE_ATTRIBUTE_HIDDEN);
-	}
+		if ((attributesToSet & RZFileAttributeSystem) != 0)
+		{
+			newAttributes = value ? (newAttributes | FILE_ATTRIBUTE_SYSTEM) : (newAttributes & ~FILE_ATTRIBUTE_SYSTEM);
+		}
 
-	if ((attributesToSet & RZFileAttributeSystem) != 0)
-	{
-		newAttributes = value ? (newAttributes | FILE_ATTRIBUTE_SYSTEM) : (newAttributes & ~FILE_ATTRIBUTE_SYSTEM);
-	}
+		if ((attributesToSet & RZFileAttributeReadOnly) != 0)
+		{
+			newAttributes = value ? (newAttributes | FILE_ATTRIBUTE_READONLY) : (newAttributes & ~FILE_ATTRIBUTE_READONLY);
+		}
 
-	if ((attributesToSet & RZFileAttributeReadOnly) != 0)
-	{
-		newAttributes = value ? (newAttributes | FILE_ATTRIBUTE_READONLY) : (newAttributes & ~FILE_ATTRIBUTE_READONLY);
-	}
+		if (newAttributes == attributes)
+		{
+			return true;
+		}
 
-	if (newAttributes == attributes)
-	{
-		return true;
-	}
+		if (gW32FileHelpers.SetFileAttributesW != NULL)
+		{
+			result = gW32FileHelpers.SetFileAttributesW(reinterpret_cast<wchar_t const*>(&RZStringToUTF16(path)[0]), newAttributes) != 0;
+		}
+		else
+		{
+			result = SetFileAttributes(str.c_str(), newAttributes) != 0;
+		}
 
-	if (gW32FileHelpers.SetFileAttributesW != NULL)
-	{
-		result = gW32FileHelpers.SetFileAttributesW(reinterpret_cast<wchar_t const*>(&RZStringToUTF16(path)[0]), newAttributes) != 0;
+		return result;
 	}
 	else
 	{
-		result = SetFileAttributes(str.c_str(), newAttributes) != 0;
+		return false;
 	}
-
-	return result;
 }
 
 bool cRZFile::Remove(cIGZString const& path)
@@ -1346,7 +1350,7 @@ bool cRZFile::GetPathExtension(cIGZString const& path, cIGZString& extension)
 	char fname[_MAX_FNAME] = "";
 	char ext[_MAX_EXT] = "";
 
-	_splitpath(path.ToChar(), drive, dir, fname, ext);
+	Splitpath(path.ToChar(), drive, dir, fname, ext);
 
 	size_t extLen = strlen(ext);
 	extension.FromChar(ext, extLen);
@@ -1362,7 +1366,7 @@ bool cRZFile::GetPathDirectory(cIGZString const& path, cIGZString& directory)
 	char ext[_MAX_EXT] = "";
 
 	cRZString tmp;
-	_splitpath(path.ToChar(), drive, dir, fname, ext);
+	Splitpath(path.ToChar(), drive, dir, fname, ext);
 
 	tmp = cRZString(drive);
 	tmp += dir;
@@ -1379,7 +1383,7 @@ bool cRZFile::GetPathName(cIGZString const& path, cIGZString& name, bool include
 	char ext[_MAX_EXT] = "";
 
 	cRZString tmp;
-	_splitpath(path.ToChar(), drive, dir, fname, ext);
+	Splitpath(path.ToChar(), drive, dir, fname, ext);
 
 	tmp = cRZString(fname);
 	if (includeSeparator)
@@ -1420,7 +1424,7 @@ bool cRZFile::GetPathVolumeRoot(cIGZString const& path, cIGZString& root)
 	char fname[_MAX_FNAME] = "";
 	char ext[_MAX_EXT] = "";
 
-	_splitpath(path.ToChar(), drive, dir, fname, ext);
+	Splitpath(path.ToChar(), drive, dir, fname, ext);
 
 	size_t driveLen = strlen(drive);
 	if (driveLen != 0)

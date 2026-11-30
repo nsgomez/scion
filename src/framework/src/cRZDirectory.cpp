@@ -22,13 +22,20 @@
 #include "cRZFile.h"
 #include "RZFindFileUtil.h"
 #include "RZPathUtil.h"
+#include "RZStringUtil.h"
+#include "W32DirectoryHelpers.h"
+
+static char const* kszCurrentDirName = ".";
+static char const* kszParentDirName = "..";
+static char const* kszMatchAllFilter = "*";
 
 cRZDirectory::cRZDirectory(cRZString const& path, bool readDirEntriesImmediately, bool includeCurrentDotDir, bool includeParentDotDir) :
-	dirEntries(),
-	path(path),
-	entryFilter("*"),
-	includeCurrentDotDir(includeCurrentDotDir),
-	includeParentDotDir(includeParentDotDir)
+	mDirEntries(),
+	mEntryCount(0),
+	mPath(path),
+	mEntryFilter(kszMatchAllFilter),
+	mIncludeCurrentDotDir(includeCurrentDotDir),
+	mIncludeParentDotDir(includeParentDotDir)
 {
 	MakeSurePathEndsWithSeparator();
 	if (readDirEntriesImmediately)
@@ -39,7 +46,9 @@ cRZDirectory::cRZDirectory(cRZString const& path, bool readDirEntriesImmediately
 
 bool cRZDirectory::ChangeDirectory(cRZString const& path, bool readDirEntriesImmediately)
 {
-	this->path = path;
+	mPath = path;
+
+	MakeSurePathEndsWithSeparator();
 	if (readDirEntriesImmediately)
 	{
 		ReadDirectoryEntries();
@@ -50,18 +59,23 @@ bool cRZDirectory::ChangeDirectory(cRZString const& path, bool readDirEntriesImm
 
 uint32_t cRZDirectory::GetDirectoryEntryCount(void)
 {
-	return entryCount;
+	return mEntryCount;
 }
 
 cRZDirectoryEntry* cRZDirectory::GetNthEntry(uint32_t index)
 {
+	std::list<cRZDirectoryEntry>::iterator it = mDirEntries.begin();
 	uint32_t i = 0;
-	for (std::list<cRZDirectoryEntry>::iterator it = dirEntries.begin(); it != dirEntries.end(); it++)
+
+	while (i < mEntryCount)
 	{
 		if (i == index)
 		{
 			return &*it;
 		}
+
+		it++;
+		i++;
 	}
 
 	return NULL;
@@ -77,12 +91,63 @@ bool cRZDirectory::ReadDirectoryFileEntriesIntoStringList(std::list<cRZString>& 
 	return ReadDirectorySpecificEntriesIntoStringList(list, RZDirectoryEntryFilterFile);
 }
 
+bool cRZDirectory::ReadDirectoryFileEntriesIntoStringListRecursive(cRZString const& path, std::list<cRZString>& list, bool includeFirstLevelFiles)
+{
+	static int32_t sRecursionCounter = 0;
+
+	std::list<cRZString> dirList;
+	std::list<cRZString> fileList;
+	cRZString newDirPath;
+	cRZString savedFilter;
+
+	newDirPath.reserve(MAX_PATH);
+	sRecursionCounter++;
+
+	ChangeDirectory(path, true /* readDirEntriesImmediately */);
+
+	if (includeFirstLevelFiles || sRecursionCounter > 1)
+	{
+		ReadDirectorySpecificEntriesIntoStringList(fileList, RZDirectoryEntryFilterFile);
+
+		std::list<cRZString>::iterator it = fileList.begin();
+		while (it != fileList.end())
+		{
+			cRZString filePath(path);
+			if (filePath.size() == 0 || !IsPathSeparator(filePath[filePath.size() - 1]))
+			{
+				filePath += '\\';
+			}
+
+			filePath += *it;
+			list.push_back(filePath);
+			it++;
+		}
+	}
+
+	savedFilter = mEntryFilter;
+	mEntryFilter = cRZString(kszMatchAllFilter);
+	ReadDirectoryDirectoryEntriesIntoStringList(dirList, 0 /* flags */);
+	mEntryFilter = savedFilter;
+
+	std::list<cRZString>::iterator it = dirList.begin();
+	while (it != dirList.end())
+	{
+		newDirPath = path + (*it);
+		newDirPath += '\\';
+		ReadDirectoryFileEntriesIntoStringListRecursive(newDirPath, list, includeFirstLevelFiles);
+		it++;
+	}
+
+	sRecursionCounter--;
+	return true;
+}
+
 void cRZDirectory::SetNewDirectoryEntryFilter(cRZString const& filter, bool readDirEntriesImmediately)
 {
-	this->entryFilter = filter;
-	if (this->entryFilter.Strlen() == 0)
+	mEntryFilter = filter;
+	if (mEntryFilter.empty())
 	{
-		this->entryFilter = cRZString("*");
+		mEntryFilter = cRZString(kszMatchAllFilter);
 	}
 
 	if (readDirEntriesImmediately)
@@ -103,17 +168,17 @@ bool cRZDirectory::CreateDirectoryA(cRZString const& path)
 	cRZString iteratedPath;
 	uint32_t offset = 0;
 
-	if (tmpPath.Strlen() == 0)
+	if (tmpPath.size() == 0)
 	{
 		return false;
 	}
 
-	if (!IsPathSeparator(tmpPath[tmpPath.Strlen() - 1]))
+	if (!IsPathSeparator(tmpPath[tmpPath.size() - 1]))
 	{
 		tmpPath += '\\';
 	}
 
-	uint32_t pathLen = tmpPath.Strlen();
+	uint32_t pathLen = tmpPath.size();
 	if (pathLen > 2
 		&& tmpPath[0] == '\\'
 		&& tmpPath[1] == '\\'
@@ -137,17 +202,38 @@ bool cRZDirectory::CreateDirectoryA(cRZString const& path)
 		iteratedPath += tmpPath[offset];
 		if (IsPathSeparator(tmpPath[offset]) && !DoesDirectoryExist(iteratedPath))
 		{
-			if (mkdir(iteratedPath.ToChar()) != 0)
+			if (gW32DirectoryHelpers.CreateDirectoryW != NULL && gW32DirectoryHelpers.RemoveDirectoryW != NULL)
 			{
-				for (std::list<cRZString>::reverse_iterator it = dirsCreated.rbegin(); it != dirsCreated.rend(); it++)
+				if (gW32DirectoryHelpers.CreateDirectoryW(&RZStringToUTF16(iteratedPath)[0], NULL) == FALSE)
 				{
-					rmdir(it->ToChar());
+					for (std::list<cRZString>::iterator it = dirsCreated.begin(); it != dirsCreated.end(); it++)
+					{
+						std::vector<wchar_t> dirToRemove = RZStringToUTF16(*it);
+						gW32DirectoryHelpers.RemoveDirectoryW(&dirToRemove[0]);
+					}
+
+					return false;
 				}
 
-				return false;
+				dirsCreated.push_back(iteratedPath);
 			}
+			else
+			{
+				cRZString ansiPath;
+				ConvertStringEncoding(iteratedPath, ansiPath, kGZCodePageSystem);
 
-			dirsCreated.push_back(iteratedPath);
+				if (mkdir(iteratedPath.c_str()) != 0)
+				{
+					for (std::list<cRZString>::iterator it = dirsCreated.begin(); it != dirsCreated.end(); it++)
+					{
+						rmdir(it->c_str());
+					}
+
+					return false;
+				}
+
+				dirsCreated.push_back(ansiPath);
+			}
 		}
 	}
 
@@ -160,83 +246,109 @@ bool cRZDirectory::DoesAnyEntryExistThatMatchesPattern(cRZString const& pattern)
 	if (result != NULL)
 	{
 		RZFileFindFinish(result);
+		return true;
 	}
 
-	return result != NULL;
+	return false;
 }
 
 bool cRZDirectory::DoesDirectoryExist(cRZString const& path)
 {
 	cRZString pattern(path);
-	if (pattern.Strlen() != 0)
+	if (pattern.size() == 0 || !IsPathSeparator(pattern[pattern.size() - 1]))
 	{
-		char c = pattern[pattern.Strlen() - 1];
-		if (IsPathSeparator(c))
-		{
-			pattern += '\\';
-		}
+		pattern += '\\';
 	}
 
-	pattern += "*";
+	pattern += kszMatchAllFilter;
 	return DoesAnyEntryExistThatMatchesPattern(pattern);
 }
 
 bool cRZDirectory::RemoveDirectoryA(cRZString const& path, bool recursive)
 {
 	cRZString tmpPath(path);
-	cRZString iteratedPath;
-	uint32_t offset = 0;
-
-	if (tmpPath.Strlen() == 0 || !IsPathSeparator(tmpPath[tmpPath.Strlen() - 1]))
+	if (tmpPath.size() == 0 || !IsPathSeparator(tmpPath[tmpPath.size() - 1]))
 	{
 		tmpPath += '\\';
 	}
 
-	bool succeeded = (::RemoveDirectory(tmpPath.ToChar()) != 0);
-	DWORD lastError;
+	cRZString ansiPath;
+	bool succeeded;
 
-	if (!succeeded && recursive
-		&& (lastError = GetLastError()) != ERROR_FILE_NOT_FOUND
-		&& lastError != ERROR_PATH_NOT_FOUND
-		&& DoesDirectoryExist(tmpPath.ToChar())
-		&& lastError != ERROR_WRITE_PROTECT)
+	if (gW32DirectoryHelpers.RemoveDirectoryW != NULL)
 	{
-		cRZDirectory tmpDir(tmpPath, false, false, false);
-		succeeded = true;
+		succeeded = gW32DirectoryHelpers.RemoveDirectoryW(&RZStringToUTF16(tmpPath)[0]) != FALSE;
+	}
+	else
+	{
+		ConvertStringEncoding(tmpPath, ansiPath, kGZCodePageSystem);
+		succeeded = ::RemoveDirectory(ansiPath.c_str()) != FALSE;
+	}
 
-		std::list<cRZString> innerEntries;
-		if (tmpDir.ReadDirectoryDirectoryEntriesIntoStringList(innerEntries, RZDirectoryEntryFilterDirectory))
+	if (!succeeded && recursive)
+	{
+		DWORD lastError = GetLastError();
+		if (lastError != ERROR_FILE_NOT_FOUND
+			&& lastError != ERROR_PATH_NOT_FOUND
+			&& DoesDirectoryExist(tmpPath)
+			&& lastError != ERROR_WRITE_PROTECT)
 		{
-			for (std::list<cRZString>::iterator it = innerEntries.begin(); it != innerEntries.end(); it++)
-			{
-				succeeded = RemoveDirectoryA(*it, true);
-				if (!succeeded)
-				{
-					break;
-				}
-			}
-		}
+			cRZDirectory tmpDir(tmpPath, false /* readDirEntriesImmediately */, false /* includeCurrentDotDir */, false /* includeParentDotDir */);
+			succeeded = true;
 
-		innerEntries.clear();
-
-		if (succeeded)
-		{
-			if (tmpDir.ReadDirectorySpecificEntriesIntoStringList(innerEntries, RZDirectoryEntryFilterFile))
+			if (succeeded)
 			{
-				for (std::list<cRZString>::iterator it = innerEntries.begin(); it != innerEntries.end(); it++)
+				std::list<cRZString> dirEntries;
+				if (tmpDir.ReadDirectorySpecificEntriesIntoStringList(dirEntries, RZDirectoryEntryFilterDirectory))
 				{
-					succeeded = cRZFile::Remove(*it);
-					if (!succeeded)
+					std::list<cRZString>::iterator it = dirEntries.begin();
+					while (it != dirEntries.end())
 					{
-						break;
+						cRZString entryPath(tmpPath + (*it));
+						succeeded = RemoveDirectoryA(entryPath, true /* recursive */);
+
+						if (!succeeded)
+						{
+							break;
+						}
+
+						it++;
 					}
 				}
 			}
-		}
 
-		if (succeeded)
-		{
-			succeeded = (::RemoveDirectory(tmpPath.ToChar()) != 0);
+			if (succeeded)
+			{
+				std::list<cRZString> fileEntries;
+				if (tmpDir.ReadDirectorySpecificEntriesIntoStringList(fileEntries, RZDirectoryEntryFilterFile))
+				{
+					std::list<cRZString>::iterator it = fileEntries.begin();
+					while (it != fileEntries.end())
+					{
+						cRZString entryPath(tmpPath + (*it));
+						succeeded = cRZFile::Remove(entryPath);
+
+						if (!succeeded)
+						{
+							break;
+						}
+
+						it++;
+					}
+				}
+			}
+
+			if (succeeded)
+			{
+				if (gW32DirectoryHelpers.RemoveDirectoryW != NULL)
+				{
+					succeeded = gW32DirectoryHelpers.RemoveDirectoryW(&RZStringToUTF16(tmpPath)[0]) != FALSE;
+				}
+				else
+				{
+					succeeded = ::RemoveDirectory(ansiPath.c_str()) != FALSE;
+				}
+			}
 		}
 	}
 
@@ -251,7 +363,7 @@ bool cRZDirectory::SplitDirectoryPath(cRZString const& path, cRZString&, cRZStri
 
 bool cRZDirectory::DoesDirectoryListContainEntry(cRZString const& name)
 {
-	for (std::list<cRZDirectoryEntry>::iterator it = dirEntries.begin(); it != dirEntries.end(); it++)
+	for (std::list<cRZDirectoryEntry>::iterator it = mDirEntries.begin(); it != mDirEntries.end(); it++)
 	{
 		if (it->name == name)
 		{
@@ -264,100 +376,96 @@ bool cRZDirectory::DoesDirectoryListContainEntry(cRZString const& name)
 
 void cRZDirectory::MakeSurePathEndsWithSeparator(void)
 {
-	if (path.Strlen() != 0)
+	uint32_t pathLen = mPath.size();
+	char end = '\0';
+
+	if (pathLen != 0)
 	{
-		char c = path[path.Strlen() - 1];
-		if (IsPathSeparator(c))
-		{
-			path += '\\';
-		}
+		end = mPath[pathLen - 1];
+	}
+
+	if (!IsPathSeparator(end))
+	{
+		mPath += '\\';
 	}
 }
 
 bool cRZDirectory::ReadDirectoryEntries(void)
 {
-	cRZString fullFilter = path + entryFilter;
+	cRZString fullFilter(mPath + mEntryFilter);
 	cRZDirectoryEntry entry;
 
-	dirEntries.clear();
-	RZFileFindData* findData = RZFileFindFirst(fullFilter);
+	bool foundCurrentDotDir = false;
+	bool foundParentDotDir = false;
 
+	mDirEntries.clear();
+	mEntryCount = 0;
+
+	RZFileFindData* findData = RZFileFindFirst(fullFilter);
 	if (findData == NULL)
 	{
 		return false;
 	}
 
 	entry.parent = this;
-
-	bool foundCurrentDotDir = false;
-	bool foundParentDotDir = false;
-
 	do
 	{
-		if (!findData->isDirectory)
+		entry.name = findData->name;
+		if (findData->isDirectory)
 		{
-			entry.flags = RZDirectoryEntryFilterFile;
-			entry.name = findData->name;
-			dirEntries.push_back(entry);
-			entryCount++;
+			entry.flags = RZDirectoryEntryFilterDirectory;
+			if (!foundParentDotDir && entry.name == kszParentDirName)
+			{
+				foundParentDotDir = true;
+				if (!mIncludeParentDotDir)
+				{
+					continue;
+				}
+			}
+
+			if (!foundCurrentDotDir && entry.name == kszCurrentDirName)
+			{
+				foundCurrentDotDir = true;
+				if (!mIncludeCurrentDotDir)
+				{
+					continue;
+				}
+			}
 		}
 		else
 		{
-			entry.flags = RZDirectoryEntryFilterDirectory;
-			if (findData->name == ".")
-			{
-				foundCurrentDotDir = true;
-				if (includeCurrentDotDir)
-				{
-					entry.name = findData->name;
-					dirEntries.push_back(entry);
-					entryCount++;
-				}
-			}
-			else if (findData->name == "..")
-			{
-				foundParentDotDir = true;
-				if (includeParentDotDir)
-				{
-					entry.name = findData->name;
-					dirEntries.push_back(entry);
-					entryCount++;
-				}
-			}
-			else
-			{
-				entry.name = findData->name;
-				dirEntries.push_back(entry);
-				entryCount++;
-			}
+			entry.flags = RZDirectoryEntryFilterFile;
 		}
+
+		mDirEntries.push_back(entry);
+		mEntryCount++;
 	}
 	while (RZFileFindNext(findData));
 	RZFileFindFinish(findData);
 
-	if (includeCurrentDotDir && !foundCurrentDotDir && entryFilter == "*")
+	if (mIncludeCurrentDotDir && !foundCurrentDotDir && mEntryFilter == kszMatchAllFilter)
 	{
-		cRZString name(".");
+		cRZString name(kszCurrentDirName);
 		if (!DoesDirectoryListContainEntry(name))
 		{
-			entry.flags = RZDirectoryEntryFilterDirectory;
 			entry.name = name;
+			entry.flags = RZDirectoryEntryFilterDirectory;
 
-			dirEntries.push_back(entry);
-			entryCount++;
+			mDirEntries.push_front(entry);
+			mEntryCount++;
 		}
 	}
 
-	if (includeParentDotDir && !foundParentDotDir && entryFilter == "*")
+	if (mIncludeParentDotDir && !foundParentDotDir && mEntryFilter == kszMatchAllFilter)
 	{
-		cRZString name("..");
+		cRZString name(kszParentDirName);
 		if (!DoesDirectoryListContainEntry(name))
 		{
-			entry.flags = RZDirectoryEntryFilterDirectory;
 			entry.name = name;
+			entry.flags = RZDirectoryEntryFilterDirectory;
 
-			dirEntries.push_back(entry);
-			entryCount++;
+			mDirEntries.push_front(entry);
+			mEntryCount++;
 		}
 	}
 
@@ -366,65 +474,66 @@ bool cRZDirectory::ReadDirectoryEntries(void)
 
 bool cRZDirectory::ReadDirectorySpecificEntriesIntoStringList(std::list<cRZString>& list, uint32_t flags)
 {
-	cRZString fullFilter = path + entryFilter;
-	RZFileFindData* findData = RZFileFindFirst(fullFilter);
+	cRZString fullFilter = mPath + mEntryFilter;
+	cRZDirectoryEntry entry;
 
+	bool foundCurrentDotDir = false;
+	bool foundParentDotDir = false;
+
+	RZFileFindData* findData = RZFileFindFirst(fullFilter);
 	if (findData == NULL)
 	{
 		return false;
 	}
-
-	bool foundCurrentDotDir = false;
-	bool foundParentDotDir = false;
  
 	do
 	{
-		if (!findData->isDirectory)
+		if (findData->isDirectory)
 		{
-			if (flags & RZDirectoryEntryFilterFile)
+			if (flags & RZDirectoryEntryFilterDirectory)
 			{
-				list.push_back(findData->name);
+				if (!foundParentDotDir && findData->name == kszParentDirName)
+				{
+					foundParentDotDir = true;
+					if (flags & RZDirectoryEntryFilterParentDir)
+					{
+						list.push_back(findData->name);
+					}
+				}
+				else if (!foundCurrentDotDir && findData->name == kszCurrentDirName)
+				{
+					foundCurrentDotDir = true;
+					if (flags & RZDirectoryEntryFilterCurrentDir)
+					{
+						list.push_back(findData->name);
+					}
+				}
+				else
+				{
+					list.push_back(findData->name);
+				}
 			}
 		}
-		else if (flags & RZDirectoryEntryFilterDirectory)
+		else if (flags & RZDirectoryEntryFilterFile)
 		{
-			if (findData->name == ".")
-			{
-				foundCurrentDotDir = true;
-				if (flags & RZDirectoryEntryFilterCurrentDir)
-				{
-					list.push_back(findData->name);
-				}
-			}
-			else if (findData->name == "..")
-			{
-				foundParentDotDir = true;
-				if (flags & RZDirectoryEntryFilterParentDir)
-				{
-					list.push_back(findData->name);
-				}
-			}
-			else
-			{
-				list.push_back(findData->name);
-			}
+			list.push_back(findData->name);
 		}
 	}
 	while (RZFileFindNext(findData));
 	RZFileFindFinish(findData);
 
-	if ((flags & RZDirectoryEntryFilterParentDir) != 0
-		&& !foundParentDotDir
-		&& entryFilter == "*")
-	{
-		list.push_back(cRZString(".."));
-	}
-
 	if ((flags & RZDirectoryEntryFilterCurrentDir) != 0
 		&& !foundCurrentDotDir
-		&& entryFilter == "*")
+		&& mEntryFilter == kszMatchAllFilter)
 	{
-		list.push_back(cRZString("."));
+		list.push_front(cRZString(kszCurrentDirName));
+	}
+
+	if ((flags & RZDirectoryEntryFilterParentDir) != 0
+		&& !foundParentDotDir
+		&& mEntryFilter == kszMatchAllFilter)
+	{
+		list.push_front(cRZString(kszParentDirName));
 	}
 
 	return true;

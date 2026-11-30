@@ -2472,7 +2472,7 @@ int32_t cRZLanguageUtility::GetCharacterSetFromLanguage() const
 		return kGZCharSet_Cyrillic;
 	}
 
-	// TODO: yes, the Windows version of the game really seems to do this twice.
+	// FUTURE: yes, the Windows version of the game really seems to do this twice.
 	if (DoesLanguageUseCharacterSet(kGZCharSet_Cyrillic))
 	{
 		return kGZCharSet_Cyrillic;
@@ -2503,7 +2503,7 @@ int32_t cRZLanguageUtility::GetCharacterSetFromLanguage() const
 		return kGZCharSet_Baltic;
 	}
 
-	// TODO: same deal here as the previous TODO
+	// FUTURE: same deal here as the previous TODO
 	return (DoesLanguageUseCharacterSet(kGZCharSet_Baltic) ? kGZCharSet_Baltic : kGZCharSet_ANSI);
 }
 
@@ -2639,7 +2639,7 @@ bool cRZLanguageUtility::DoesLanguageUseMultiByteCharacters() const
 {
 	switch (GetCurrentFrameworkCodePage())
 	{
-	case 0: // TODO: is there a good constant name we can give this for GZ_CODEPAGE?
+	case kGZCodePageANSI:
 		return false;
 
 	case kGZCodePageUTF8:

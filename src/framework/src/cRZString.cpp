@@ -697,7 +697,6 @@ cIGZString& __cdecl cRZString::Sprintf(char const* format, ...)
 				break;
 			}
 
-			// TODO
 			int32_t const byteLength = (int32_t)(fieldEnd - fieldBegin);
 			uint32_t glyphCount = GetGlyphCountFromString(fieldBegin, (uint32_t)byteLength, kGZCodePageNative);
 

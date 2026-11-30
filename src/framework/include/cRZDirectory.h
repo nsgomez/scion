@@ -19,23 +19,31 @@
 #include <list>
 #include "cRZString.h"
 
- class cRZDirectory;
+class cRZDirectory;
 
- enum RZDirectoryEntryFilterFlags
- {
-	 RZDirectoryEntryFilterCurrentDir = 1,
-	 RZDirectoryEntryFilterParentDir = 2,
-	 RZDirectoryEntryFilterDirectory = 4,
-	 RZDirectoryEntryFilterFile = 8,
- };
+enum RZDirectoryEntryFilterFlags
+{
+	RZDirectoryEntryFilterCurrentDir = 1,
+	RZDirectoryEntryFilterParentDir = 2,
+	RZDirectoryEntryFilterDirectory = 4,
+	RZDirectoryEntryFilterFile = 8,
+};
 
- struct cRZDirectoryEntry
- {
- public:
-	 cRZDirectory* parent;
-	 cRZString name;
-	 uint32_t flags;
- };
+struct cRZDirectoryEntry
+{
+public:
+	cRZDirectoryEntry() :
+		parent(NULL),
+		name(),
+		flags(0)
+	{
+	}
+
+public:
+	cRZDirectory* parent;
+	cRZString name;
+	uint32_t flags;
+};
 
 class cRZDirectory
 {
@@ -48,6 +56,7 @@ public:
 	cRZDirectoryEntry* GetNthEntry(uint32_t index);
 	bool ReadDirectoryDirectoryEntriesIntoStringList(std::list<cRZString>& list, uint32_t flags);
 	bool ReadDirectoryFileEntriesIntoStringList(std::list<cRZString>& list);
+	bool ReadDirectoryFileEntriesIntoStringListRecursive(cRZString const& path, std::list<cRZString>& list, bool includeFirstLevelFiles);
 	void SetNewDirectoryEntryFilter(cRZString const& filter, bool readDirEntriesImmediately);
 
 public:
@@ -65,10 +74,10 @@ protected:
 	bool ReadDirectorySpecificEntriesIntoStringList(std::list<cRZString>& list, uint32_t flags);
 
 protected:
-	std::list<cRZDirectoryEntry> dirEntries;
-	uint32_t entryCount;
-	cRZString path;
-	cRZString entryFilter;
-	bool includeCurrentDotDir;
-	bool includeParentDotDir;
+	std::list<cRZDirectoryEntry> mDirEntries;
+	uint32_t mEntryCount;
+	cRZString mPath;
+	cRZString mEntryFilter;
+	bool mIncludeCurrentDotDir;
+	bool mIncludeParentDotDir;
 };
