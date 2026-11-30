@@ -266,6 +266,12 @@
 				RelativePath=".\src\cRZAutoMsg2Notification.cpp">
 			</File>
 			<File
+				RelativePath=".\src\cRZCallbackSystemService.cpp">
+			</File>
+			<File
+				RelativePath=".\src\cRZCallbackThread.cpp">
+			</File>
+			<File
 				RelativePath=".\src\cRZCallbackTimer.cpp">
 			</File>
 			<File
@@ -396,6 +402,9 @@
 			</File>
 			<File
 				RelativePath=".\src\SharedMemoryPointer.cpp">
+			</File>
+			<File
+				RelativePath=".\src\ThreadPlatformData.cpp">
 			</File>
 			<File
 				RelativePath=".\src\W32DirectoryHelpers.cpp">
@@ -557,6 +566,12 @@
 			</File>
 			<File
 				RelativePath=".\include\cIGZApp.h">
+			</File>
+			<File
+				RelativePath=".\include\cIGZCallbackSystemService.h">
+			</File>
+			<File
+				RelativePath=".\include\cIGZCallbackThread.h">
 			</File>
 			<File
 				RelativePath=".\include\cIGZCmdLine.h">
@@ -730,7 +745,13 @@
 				RelativePath=".\include\cIGZSystemService.h">
 			</File>
 			<File
+				RelativePath=".\include\cIGZThread.h">
+			</File>
+			<File
 				RelativePath=".\include\cIGZThreadSignal.h">
+			</File>
+			<File
+				RelativePath=".\include\cIGZThreadStartable.h">
 			</File>
 			<File
 				RelativePath=".\include\cIGZUnknown.h">
@@ -749,6 +770,12 @@
 			</File>
 			<File
 				RelativePath=".\include\cRZAutoRefCount.h">
+			</File>
+			<File
+				RelativePath=".\include\cRZCallbackSystemService.h">
+			</File>
+			<File
+				RelativePath=".\include\cRZCallbackThread.h">
 			</File>
 			<File
 				RelativePath=".\include\cRZCallbackTimer.h">
@@ -899,6 +926,9 @@
 			</File>
 			<File
 				RelativePath=".\include\SignalPlatformData.h">
+			</File>
+			<File
+				RelativePath=".\include\ThreadPlatformData.h">
 			</File>
 			<File
 				RelativePath=".\include\W32DirectoryHelpers.h">

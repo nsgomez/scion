@@ -573,7 +573,7 @@ end:
 		{
 			uint32_t interval = mChangeCheckIntervalSeconds;
 			int32_t delayInSeconds = mRandom.RandomSint32RangeUniform(interval, interval * 2);
-			mChangeTimer.StartOneShot((uint32_t)delayInSeconds * 1000, this);
+			mChangeTimer.StartOneShot((uint32_t)delayInSeconds * 1000, static_cast<cIGZPersistDBSegmentDirectoryFiles*>(this));
 		}
 	}
 
@@ -1220,5 +1220,5 @@ void cGZDBSegmentDirectoryFiles::StartFileChangeCheck()
 	int32_t delayInSeconds = mRandom.RandomSint32RangeUniform(interval, interval * 2);
 
 	mChangeTimer.SetCallbackFunction(sFileChangeCheckCallback, this);
-	mChangeTimer.StartOneShot((uint32_t)delayInSeconds * 1000, this);
+	mChangeTimer.StartOneShot((uint32_t)delayInSeconds * 1000, static_cast<cIGZPersistDBSegmentDirectoryFiles*>(this));
 }

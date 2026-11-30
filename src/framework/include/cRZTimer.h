@@ -34,12 +34,8 @@ public:
 	};
 
 public:
-	cRZTimer(Units timerUnit) :
-		mTimerUnit(timerUnit),
-		mStartTime(0),
-		mElapsedTime(0)
-	{
-	}
+	cRZTimer(Units timerUnit);
+	~cRZTimer();
 
 public:
 	Units GetUnits() const;

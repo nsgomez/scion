@@ -19,6 +19,8 @@
 #pragma once
 #include "GZTypes.h"
 
+class cIGZCallbackThread;
+
 class cRZCallbackTimer
 {
 public:
@@ -27,30 +29,33 @@ public:
 
 public:
 	virtual bool SetResolution(uint32_t resolutionInMs);
-	virtual bool GetResolution(uint32_t& resolutionInMs);
+	virtual bool GetResolution(uint32_t& periodInMs);
 
 	virtual bool SetPeriod(uint32_t periodInMs);
 	virtual bool GetPeriod(uint32_t& resolutionInMs);
 
-	virtual bool StartPeriodic(uint32_t periodInMs, void* context);
-	virtual bool StartOneShot(uint32_t delayInMs, void* context);
+	virtual bool StartPeriodic(uint32_t periodInMs, cIGZUnknown* keepAliveObj);
+	virtual bool StartOneShot(uint32_t delayInMs, cIGZUnknown* keepAliveObj);
 	virtual bool Stop();
 	virtual bool IsRunning();
 
 	virtual bool SetCallbackFunction(void (*callback)(uint32_t context), uint32_t context);
 	virtual bool SetCallbackFunction(void (*callback)(void* context), void* context);
 
-	virtual bool EnableSharedTimerUse(bool isEnabled);
+	virtual bool EnableSharedTimerUse(bool enabled);
 
 protected:
-	bool mRegistered;
-	uint32_t mUnknown8;
-	uint32_t mUnknownC;
+	static void TimerCallback(void* context);
+
+protected:
+	bool mUseSharedTimer;
+	void (*mCallback)(void* context);
+	void* mContext;
 	uint32_t mResolutionInMs;
 	uint32_t mPeriodInMs;
 	bool mIsRunning;
-	bool mUnknown19;
+	bool mOneShot;
 	uint32_t mTimerHandle;
-	void* mTimerService;
-	void* mContext;
+	cIGZCallbackThread* mCallbackThread;
+	cIGZUnknown* mKeepAliveObj;
 };

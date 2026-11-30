@@ -19,10 +19,46 @@
 #pragma once
 #include "CriticalSectionPlatformData.h"
 
+class CriticalSectionInitializer
+{
+public:
+	CriticalSectionInitializer();
+	~CriticalSectionInitializer();
+};
+
+CriticalSectionInitializer gCriticalSectionInitializer;
 TryEnterCriticalSection_t gTryEnterCriticalSection;
+static HMODULE gKernel32Module;
 
 CriticalSectionPlatformData::CriticalSectionPlatformData() : 
 	mLockCount(0)
 {
 	memset(&mCriticalSection, 0, sizeof(mCriticalSection));
+}
+
+CriticalSectionInitializer::CriticalSectionInitializer()
+{
+	uint32_t version = GetVersion();
+	if (version >= 0x80000000
+		&& LOBYTE(LOWORD(version)) <= 4
+		&& HIBYTE(LOWORD(version)) < 1)
+	{
+		return;
+	}
+
+	gKernel32Module = LoadLibrary("Kernel32.dll");
+	if (gKernel32Module == 0)
+	{
+		return;
+	}
+
+	gTryEnterCriticalSection = reinterpret_cast<TryEnterCriticalSection_t>(GetProcAddress(gKernel32Module, "TryEnterCriticalSection"));
+}
+
+CriticalSectionInitializer::~CriticalSectionInitializer()
+{
+	if (gKernel32Module != 0)
+	{
+		FreeLibrary(gKernel32Module);
+	}
 }

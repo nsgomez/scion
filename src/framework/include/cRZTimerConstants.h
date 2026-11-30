@@ -17,15 +17,30 @@
  */
 
 #pragma once
-extern __forceinline uint64_t rdtsc();
+#include <Windows.h>
+
+__forceinline void rdtsc(uint64_t* result)
+{
+	__asm
+	{
+		mov esi, result
+		cpuid
+		rdtsc
+		mov [esi], eax
+		mov [esi+4], edx
+	}
+}
 
 struct cRZTimerConstants
 {
 public:
 	cRZTimerConstants();
 
+private:
+	static void MeasureFrequency(LARGE_INTEGER* tickFreqOut, LARGE_INTEGER* cycleFreqOut);
+
 public:
-	int64_t overheadTicks;
+	uint64_t overheadTicks;
 	float nanosecondsPerTick;
 	float microsecondsPerTick;
 	float millisecondsPerTick;
@@ -38,7 +53,7 @@ public:
 	float ticksPerSecond;
 	float ticksPerMinute;
 
-	int64_t overheadCycles;
+	uint64_t overheadCycles;
 	float nanosecondsPerCycle;
 	float microsecondsPerCycle;
 	float millisecondsPerCycle;
@@ -51,3 +66,5 @@ public:
 	float cyclesPerSecond;
 	float cyclesPerMinute;
 };
+
+extern cRZTimerConstants sTimerConstants;

@@ -20,13 +20,15 @@
 #include <Windows.h>
 #include "cRZTimerConstants.h"
 
-static const float kSecondsPerMinute = 1.0f / 60.0f;
+static const float kMinutesPerSecond = 1.0f / 60.0f;
 static const float kMillisecondsPerSecond = 1000.0f;
 static const float kMicrosecondsPerSecond = kMillisecondsPerSecond * 1000.0f;
 static const float kNanosecondsPerSecond = kMicrosecondsPerSecond * 1000.0f;
 
 static LARGE_INTEGER sTicksPerSecond;
 static LARGE_INTEGER sCyclesPerSecond;
+
+cRZTimerConstants sTimerConstants;
 
 __forceinline uint64_t rdtsc()
 {
@@ -42,7 +44,7 @@ __forceinline uint64_t rdtsc()
 	return (((uint64_t)hi) << 32) | lo;
 }
 
-static void MeasureFrequency(LARGE_INTEGER* tickFreqOut, LARGE_INTEGER* cycleFreqOut)
+void cRZTimerConstants::MeasureFrequency(LARGE_INTEGER* tickFreqOut, LARGE_INTEGER* cycleFreqOut)
 {
 	cycleFreqOut->QuadPart = 0;
 
@@ -53,41 +55,45 @@ static void MeasureFrequency(LARGE_INTEGER* tickFreqOut, LARGE_INTEGER* cycleFre
 		QueryPerformanceCounter(&ticks);
 
 		// FUTURE: use intrinsics instead of inline assembly
-		uint64_t cycles = rdtsc();
-		double ratio = (double)cycles / (double)ticks.QuadPart;
-		if (ratio > 512.19 && ratio < 2048.03)
-		{
-			QueryPerformanceFrequency(tickFreqOut);
-			if (cycleFreqOut->QuadPart != 0)
-			{
-				return;
-			}
+		LONGLONG cycles;
+		rdtsc(reinterpret_cast<uint64_t*>(&cycles));
 
+		double ratio = (double)cycles / (double)ticks.QuadPart;
+		if (ratio > 0.98 && ratio < 1.02)
+		{
+			QueryPerformanceFrequency(cycleFreqOut);
 			break;
 		}
 	}
 
 	// If we didn't get a plausible result, measure the CPU TSC over a 0.33sec interval.
-	LARGE_INTEGER freq;
-	QueryPerformanceFrequency(&freq);
-
-	LARGE_INTEGER ticks1;
-	QueryPerformanceCounter(&ticks1);
-	uint64_t cycles1 = rdtsc();
-
-	LARGE_INTEGER ticks2;
-	uint64_t cycles2;
-
-	do
+	if (cycleFreqOut->QuadPart == 0)
 	{
-		SleepEx(100, TRUE);
-		QueryPerformanceCounter(&ticks2);
-		cycles2 = rdtsc();
-	}
-	while ((double)(ticks2.QuadPart - ticks2.QuadPart) / (double)freq.QuadPart < 0.33);
+		LARGE_INTEGER freq;
+		QueryPerformanceFrequency(&freq);
 
-	double elapsedSeconds = (double)(ticks2.QuadPart - ticks1.QuadPart) / (double)freq.QuadPart;
-	cycleFreqOut->QuadPart = (LONGLONG)((double)(cycles2 - cycles1) / elapsedSeconds);
+		LARGE_INTEGER ticks1;
+		QueryPerformanceCounter(&ticks1);
+
+		LONGLONG cycles1;
+		rdtsc(reinterpret_cast<uint64_t*>(&cycles1));
+
+		LARGE_INTEGER ticks2;
+		LONGLONG cycles2;
+		double elapsed;
+
+		do
+		{
+			SleepEx(100, TRUE);
+			QueryPerformanceCounter(&ticks2);
+			rdtsc(reinterpret_cast<uint64_t*>(&cycles2));
+			elapsed = (double)(ticks2.QuadPart - ticks1.QuadPart) / (double)freq.QuadPart;
+		}
+		while (elapsed < 0.33);
+
+		LONGLONG cycles = cycles2 - cycles1;
+		cycleFreqOut->QuadPart = (LONGLONG)((double)cycles / elapsed);
+	}
 
 	QueryPerformanceFrequency(tickFreqOut);
 }
@@ -110,58 +116,61 @@ cRZTimerConstants::cRZTimerConstants()
 	SetThreadPriority(thread, originalThreadPrio);
 
 	// Calculate tick rates
-	secondsPerTick = 1.0f / (float)sTicksPerSecond.QuadPart;
-	minutesPerTick = secondsPerTick * kSecondsPerMinute;
-	millisecondsPerTick = secondsPerTick * kMillisecondsPerSecond;
-	microsecondsPerTick = secondsPerTick * kMicrosecondsPerSecond;
-	nanosecondsPerTick = secondsPerTick * kNanosecondsPerSecond;
+	sTimerConstants.minutesPerTick = (1.0f / sTicksPerSecond.QuadPart) * kMinutesPerSecond;
+	sTimerConstants.secondsPerTick = 1.0f / sTicksPerSecond.QuadPart;
+	sTimerConstants.millisecondsPerTick = (1.0f / sTicksPerSecond.QuadPart) * kMillisecondsPerSecond;
+	sTimerConstants.microsecondsPerTick = (1.0f / sTicksPerSecond.QuadPart) * kMicrosecondsPerSecond;
+	sTimerConstants.nanosecondsPerTick = (1.0f / sTicksPerSecond.QuadPart) * kNanosecondsPerSecond;
 
-	ticksPerNanosecond = 1.0f / nanosecondsPerTick;
-	ticksPerMicrosecond = 1.0f / microsecondsPerTick;
-	ticksPerMillisecond = 1.0f / millisecondsPerTick;
-	ticksPerSecond = 1.0f / secondsPerTick;
-	ticksPerMinute = 1.0f / minutesPerTick;
+	sTimerConstants.ticksPerNanosecond = 1.0f / sTimerConstants.nanosecondsPerTick;
+	sTimerConstants.ticksPerMicrosecond = 1.0f / sTimerConstants.microsecondsPerTick;
+	sTimerConstants.ticksPerMillisecond = 1.0f / sTimerConstants.millisecondsPerTick;
+	sTimerConstants.ticksPerSecond = 1.0f / sTimerConstants.secondsPerTick;
+	sTimerConstants.ticksPerMinute = 1.0f / sTimerConstants.minutesPerTick;
 
 	// Measure overhead in ticks
-	int64_t minDelta = 0x7FFFFFFFFFFFFFFFLL;
+	uint64_t minTicks = 0xFFFFFFFFFFFFFFFFULL;
 	for (int i = 0; i < 8; i++)
 	{
 		LARGE_INTEGER tick1, tick2;
 		QueryPerformanceCounter(&tick1);
 		QueryPerformanceCounter(&tick2);
 
-		if (tick2.QuadPart - tick1.QuadPart < minDelta)
+		uint64_t delta = tick2.QuadPart - tick1.QuadPart;
+		if (minTicks > delta)
 		{
-			minDelta = tick2.QuadPart - tick1.QuadPart;
+			minTicks = delta;
 		}
 	}
 
-	overheadTicks = minDelta;
+	sTimerConstants.overheadTicks = minTicks;
 
 	// Calculate cycle rates
-	secondsPerCycle = 1.0f / (float)sCyclesPerSecond.QuadPart;
-	minutesPerCycle = secondsPerCycle * kSecondsPerMinute;
-	millisecondsPerCycle = secondsPerCycle * kMillisecondsPerSecond;
-	microsecondsPerCycle = secondsPerCycle * kMicrosecondsPerSecond;
-	nanosecondsPerCycle = secondsPerCycle * kNanosecondsPerSecond;
+	sTimerConstants.minutesPerCycle = (1.0f / sCyclesPerSecond.QuadPart) * kMinutesPerSecond;
+	sTimerConstants.secondsPerCycle = 1.0f / sCyclesPerSecond.QuadPart;
+	sTimerConstants.millisecondsPerCycle = (1.0f / sCyclesPerSecond.QuadPart) * kMillisecondsPerSecond;
+	sTimerConstants.microsecondsPerCycle = (1.0f / sCyclesPerSecond.QuadPart) * kMicrosecondsPerSecond;
+	sTimerConstants.nanosecondsPerCycle = (1.0f / sCyclesPerSecond.QuadPart) * kNanosecondsPerSecond;
 
-	cyclesPerNanosecond = 1.0f / nanosecondsPerCycle;
-	cyclesPerMicrosecond = 1.0f / microsecondsPerCycle;
-	cyclesPerMillisecond = 1.0f / millisecondsPerCycle;
-	cyclesPerSecond = 1.0f / secondsPerCycle;
-	cyclesPerMinute = 1.0f / minutesPerCycle;
+	sTimerConstants.cyclesPerNanosecond = 1.0f / sTimerConstants.nanosecondsPerCycle;
+	sTimerConstants.cyclesPerMicrosecond = 1.0f / sTimerConstants.microsecondsPerCycle;
+	sTimerConstants.cyclesPerMillisecond = 1.0f / sTimerConstants.millisecondsPerCycle;
+	sTimerConstants.cyclesPerSecond = 1.0f / sTimerConstants.secondsPerCycle;
+	sTimerConstants.cyclesPerMinute = 1.0f / sTimerConstants.minutesPerCycle;
 
 	// Measure overhead in cycles
-	minDelta = 0x7FFFFFFFFFFFFFFFLL;
+	uint64_t minCycles = 0xFFFFFFFFFFFFFFFFULL;
 	for (int i = 0; i < 8; i++)
 	{
-		uint64_t cycle1 = rdtsc();
-		uint64_t cycle2 = rdtsc();
-		if ((int64_t)(cycle2 - cycle1) < minDelta)
+		uint64_t cycle1, cycle2;
+		rdtsc(&cycle1);
+		rdtsc(&cycle2);
+
+		if (minCycles > cycle2 - cycle1)
 		{
-			minDelta = (int64_t)(cycle2 - cycle1);
+			minCycles = cycle2 - cycle1;
 		}
 	}
 
-	overheadCycles = minDelta;
+	sTimerConstants.overheadCycles = minCycles;
 }

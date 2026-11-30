@@ -20,7 +20,16 @@
 #include "cRZTimer.h"
 #include "cRZTimerConstants.h"
 
-static cRZTimerConstants sTimerConstants;
+cRZTimer::cRZTimer(cRZTimer::Units timerUnit) :
+	mTimerUnit(timerUnit),
+	mStartTime(0),
+	mElapsedTime(0)
+{
+}
+
+cRZTimer::~cRZTimer()
+{
+}
 
 cRZTimer::Units cRZTimer::GetUnits() const
 {
@@ -49,7 +58,7 @@ void cRZTimer::Restart()
 {
 	if (mTimerUnit == kTimerUnitCPUCycles)
 	{
-		mStartTime = rdtsc();
+		rdtsc(reinterpret_cast<uint64_t*>(&mStartTime));
 	}
 	else
 	{
@@ -63,7 +72,7 @@ void cRZTimer::Start()
 {
 	if (mTimerUnit == kTimerUnitCPUCycles)
 	{
-		mStartTime = rdtsc();
+		rdtsc(reinterpret_cast<uint64_t*>(&mStartTime));
 	}
 	else
 	{
@@ -81,7 +90,7 @@ void cRZTimer::Stop()
 	uint64_t now;
 	QueryPerformanceCounter(reinterpret_cast<LARGE_INTEGER*>(&now));
 
-	int64_t delta = (int64_t)(now - mStartTime);
+	uint64_t delta = now - (uint64_t)mStartTime;
 	if (delta > sTimerConstants.overheadTicks)
 	{
 		mElapsedTime += delta - sTimerConstants.overheadTicks;
@@ -113,14 +122,14 @@ uint32_t cRZTimer::GetElapsedTime() const
 		uint64_t now;
 		if (mTimerUnit == kTimerUnitCPUCycles)
 		{
-			now = rdtsc();
+			rdtsc(&now);
 		}
 		else
 		{
 			QueryPerformanceCounter(reinterpret_cast<LARGE_INTEGER*>(&now));
 		}
 
-		int64_t delta = (int64_t)(now - mStartTime);
+		uint64_t delta = now - (uint64_t)mStartTime;
 		if (delta > sTimerConstants.overheadTicks)
 		{
 			elapsed += delta - sTimerConstants.overheadTicks;
@@ -175,14 +184,14 @@ void cRZTimer::GetElapsedTime(uint64_t& elapsedTimeOut) const
 		uint64_t now;
 		if (mTimerUnit == kTimerUnitCPUCycles)
 		{
-			now = rdtsc();
+			rdtsc(&now);
 		}
 		else
 		{
 			QueryPerformanceCounter(reinterpret_cast<LARGE_INTEGER*>(&now));
 		}
 
-		int64_t delta = (int64_t)(now - mStartTime);
+		uint64_t delta = now - (uint64_t)mStartTime;
 		if (delta > sTimerConstants.overheadTicks)
 		{
 			elapsed += delta - sTimerConstants.overheadTicks;
@@ -197,27 +206,27 @@ void cRZTimer::GetElapsedTime(uint64_t& elapsedTimeOut) const
 	{
 	case kTimerUnitCPUCycles:
 	case kTimerUnitOSTicks:
-		elapsedTimeOut = (uint64_t)elapsed;
+		elapsedTimeOut = (uint32_t)elapsed; // FUTURE: this truncation seems accidental but also true to the retail game
 		break;
 
 	case kTimerUnitNanoseconds:
-		elapsedTimeOut = (uint64_t)(elapsed * sTimerConstants.nanosecondsPerTick);
+		elapsedTimeOut = (uint32_t)(elapsed * sTimerConstants.nanosecondsPerTick);
 		break;
 
 	case kTimerUnitMicroseconds:
-		elapsedTimeOut = (uint64_t)(elapsed * sTimerConstants.microsecondsPerTick);
+		elapsedTimeOut = (uint32_t)(elapsed * sTimerConstants.microsecondsPerTick);
 		break;
 
 	case kTimerUnitMilliseconds:
-		elapsedTimeOut = (uint64_t)(elapsed * sTimerConstants.millisecondsPerTick);
+		elapsedTimeOut = (uint32_t)(elapsed * sTimerConstants.millisecondsPerTick);
 		break;
 
 	case kTimerUnitSeconds:
-		elapsedTimeOut = (uint64_t)(elapsed * sTimerConstants.secondsPerTick);
+		elapsedTimeOut = (uint32_t)(elapsed * sTimerConstants.secondsPerTick);
 		break;
 
 	case kTimerUnitMinutes:
-		elapsedTimeOut = (uint64_t)(elapsed * sTimerConstants.minutesPerTick);
+		elapsedTimeOut = (uint32_t)(elapsed * sTimerConstants.minutesPerTick);
 		break;
 
 	default:
@@ -234,14 +243,14 @@ void cRZTimer::GetElapsedTime(float& elapsedTimeOut) const
 		uint64_t now;
 		if (mTimerUnit == kTimerUnitCPUCycles)
 		{
-			now = rdtsc();
+			rdtsc(&now);
 		}
 		else
 		{
 			QueryPerformanceCounter(reinterpret_cast<LARGE_INTEGER*>(&now));
 		}
 
-		int64_t delta = (int64_t)(now - mStartTime);
+		uint64_t delta = now - (uint64_t)mStartTime;
 		if (delta > sTimerConstants.overheadTicks)
 		{
 			elapsed += delta - sTimerConstants.overheadTicks;
@@ -320,7 +329,7 @@ void cRZTimer::SetElapsedTime(int64_t elapsedTime)
 
 	if (mTimerUnit == kTimerUnitCPUCycles)
 	{
-		mStartTime = rdtsc();
+		rdtsc(reinterpret_cast<uint64_t*>(&mStartTime));
 	}
 	else
 	{
@@ -363,7 +372,7 @@ void cRZTimer::SetElapsedTime(float elapsedTime)
 
 	if (mTimerUnit == kTimerUnitCPUCycles)
 	{
-		mStartTime = rdtsc();
+		rdtsc(reinterpret_cast<uint64_t*>(&mStartTime));
 	}
 	else
 	{
