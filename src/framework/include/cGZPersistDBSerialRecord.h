@@ -135,15 +135,8 @@ public:
 	virtual bool GetError(void) const;
 	virtual void Flush(void);
 
-	virtual bool SetRZCharStr(char const* str);
-	virtual bool SetGZStr(cIGZString const& str);
-
 	virtual cIGZOStream& operator<< (char const* str);
 	virtual cIGZOStream& operator<< (cIGZString const& str);
-
-	virtual bool GetRZCharStr(char* buffer, uint32_t size);
-	virtual bool GetGZStr(cIGZString& out);
-
 	virtual cIGZIStream& operator>> (cIGZString& str);
 
 protected:

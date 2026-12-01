@@ -55,7 +55,7 @@ public:
 	virtual bool TestForRecord(cGZPersistResourceKey const& key) = 0;
 	virtual int32_t GetRecordSize(cGZPersistResourceKey const& key) = 0;
 
-	virtual bool OpenRecord(cGZPersistResourceKey const& key, cIGZPersistDBRecord** out, uint32_t) = 0;
+	virtual bool OpenRecord(cGZPersistResourceKey const& key, cIGZPersistDBRecord** out, uint32_t accessFlags) = 0;
 	virtual bool CreateNewRecord(cGZPersistResourceKey const& key, cIGZPersistDBRecord** out) = 0;
 
 	virtual bool CloseRecord(cIGZPersistDBRecord* record) = 0;

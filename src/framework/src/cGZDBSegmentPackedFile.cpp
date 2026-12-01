@@ -16,6 +16,7 @@
  *  License along with this library; if not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <algorithm>
 #include <ctime>
 #include <list>
 #include <string>
@@ -29,7 +30,10 @@
 #include "cIGZPersistResourceKeyFilter.h"
 #include "cRZCriticalSection.h"
 #include "cRZCriticalSectionHolder.h"
+#include "cRZDirectory.h"
 #include "cRZFastCompression3.h"
+#include "cRZFile.h"
+#include "RZPathUtil.h"
 
 static const uint32_t TypeID_PackedFileCompressedSet = 0xE86B1EEF;
 static const uint32_t InstanceID_PackedFileCompressedSet = 0x286B1F03;
@@ -123,7 +127,7 @@ void cGZDBSegmentPackedFile::GetPath(cIGZString& path) const
 
 bool cGZDBSegmentPackedFile::SetPath(cIGZString const& path)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 	if (!IsOpenInternal())
 	{
 		mPath = path;
@@ -135,28 +139,28 @@ bool cGZDBSegmentPackedFile::SetPath(cIGZString const& path)
 
 void cGZDBSegmentPackedFile::GetCurrentUserVersion(uint32_t& major, uint32_t& minor)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 	major = mHeader.currentUserVersionMajor;
 	minor = mHeader.currentUserVersionMinor;
 }
 
 void cGZDBSegmentPackedFile::GetNextUserVersion(uint32_t& major, uint32_t& minor)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 	major = mNextUserVersionMajor;
 	minor = mNextUserVersionMinor;
 }
 
 void cGZDBSegmentPackedFile::SetNextUserVersion(uint32_t major, uint32_t minor)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 	mNextUserVersionMajor = major;
 	mNextUserVersionMinor = minor;
 }
 
 bool cGZDBSegmentPackedFile::SetFileBuffering(uint32_t readBufferSize, uint32_t writeBufferSize)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 	if (mFile.SetBuffering(readBufferSize, writeBufferSize))
 	{
 		mReadBufferSize = readBufferSize;
@@ -169,7 +173,7 @@ bool cGZDBSegmentPackedFile::SetFileBuffering(uint32_t readBufferSize, uint32_t 
 
 bool cGZDBSegmentPackedFile::SetHoleUseFlags(int32_t flags)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 	mHoleUseFlags = flags;
 	return true;
 }
@@ -181,13 +185,13 @@ void cGZDBSegmentPackedFile::SetHoleCompactionMinimumRatio(float ratio)
 
 bool cGZDBSegmentPackedFile::IsRecordOpen(cGZPersistResourceKey const& key)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 	return mOpenRecords.find(key) != mOpenRecords.end();
 }
 
 bool cGZDBSegmentPackedFile::GetRecordAsIGZFile(cIGZPersistDBRecord* record, cIGZFile** fileOut)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 	cIGZFile* wrapper = static_cast<cIGZFile*>(new cGZDBSerialRecordAsIGZFile(
 		// FUTURE: this really is what the game does but this is wildly unsafe
 		static_cast<cGZPersistDBSerialRecord*>(record)));
@@ -199,7 +203,7 @@ bool cGZDBSegmentPackedFile::GetRecordAsIGZFile(cIGZPersistDBRecord* record, cIG
 
 uint32_t cGZDBSegmentPackedFile::GetRecordSizeRaw(cGZPersistResourceKey const& key)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 	uint32_t size = -1;
 
 	if (IsOpenInternal())
@@ -216,7 +220,7 @@ uint32_t cGZDBSegmentPackedFile::GetRecordSizeRaw(cGZPersistResourceKey const& k
 
 uint32_t cGZDBSegmentPackedFile::ReadRecordRaw(cGZPersistResourceKey const& key, void* data, uint32_t& bytesRead)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 	if (!IsOpenInternal())
 	{
 		return -1;
@@ -242,7 +246,7 @@ uint32_t cGZDBSegmentPackedFile::ReadRecordRaw(cGZPersistResourceKey const& key,
 		tCompressedRecordsMap::iterator compressedRec = mCompressedRecords.find(key);
 		return (compressedRec == mCompressedRecords.end())
 			? it->second.size
-			: compressedRec->second.uncompressedSize;
+			: compressedRec->second;
 	}
 	else
 	{
@@ -268,7 +272,7 @@ uint32_t cGZDBSegmentPackedFile::ReadRecordRaw(cGZPersistResourceKey const& key,
 
 bool cGZDBSegmentPackedFile::WriteRecordRaw(cGZPersistResourceKey const& key, void* data, uint32_t size)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 	if ((mFileAccessFlags & GZFileAccessWrite) == 0)
 	{
 		return false;
@@ -296,7 +300,7 @@ bool cGZDBSegmentPackedFile::WriteRecordRaw(cGZPersistResourceKey const& key, vo
 		RecordDataInfo newRecord(offset, size);
 		if (WriteFileSpan(data, offset, size))
 		{
-			mRecordInfoTable->insert(std::pair<const cGZPersistResourceKey, RecordDataInfo>(key, newRecord));
+			mRecordInfoTable->insert(tRecordInfoTable::value_type(key, newRecord));
 			IncrementTypeAndGroupUse(key.type, key.group, true);
 			mShouldWriteRecords = true;
 			return true;
@@ -312,7 +316,7 @@ bool cGZDBSegmentPackedFile::WriteRecordRaw(cGZPersistResourceKey const& key, vo
 
 uint32_t cGZDBSegmentPackedFile::GetRecordPosition(cGZPersistResourceKey const& key)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 	uint32_t position = -1;
 
 	if (IsOpenInternal())
@@ -329,7 +333,7 @@ uint32_t cGZDBSegmentPackedFile::GetRecordPosition(cGZPersistResourceKey const& 
 
 uint32_t cGZDBSegmentPackedFile::GetUsedTypeCount(void)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 	uint32_t count;
 
 	if (mTypeUseCount.size() == 0)
@@ -357,7 +361,7 @@ uint32_t cGZDBSegmentPackedFile::GetUsedTypeCount(void)
 
 uint32_t cGZDBSegmentPackedFile::GetUsedGroupCount(void)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 	uint32_t count;
 
 	if (mGroupUseCount.size() == 0)
@@ -385,7 +389,7 @@ uint32_t cGZDBSegmentPackedFile::GetUsedGroupCount(void)
 
 void cGZDBSegmentPackedFile::EnableUsedTypeAndGroupCounting(bool enabled)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 	if (mTypeAndGroupUseTrackingEnabled != enabled)
 	{
 		mTypeAndGroupUseTrackingEnabled = enabled;
@@ -405,7 +409,7 @@ void cGZDBSegmentPackedFile::EnableUsedTypeAndGroupCounting(bool enabled)
 
 uint32_t cGZDBSegmentPackedFile::CopyDatabaseRecords(cIGZPersistDBSegment* segment, cIGZPersistResourceKeyFilter* filter, bool copyFromSegmentToSelf, bool skipDeletingSourceRecord)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 
 	Lock();
 	segment->Lock();
@@ -422,10 +426,10 @@ uint32_t cGZDBSegmentPackedFile::CopyDatabaseRecords(cIGZPersistDBSegment* segme
 		this->GetResourceKeyList(keyList, filter);
 	}
 
-	std::deque<cGZPersistResourceKey>::iterator it = keyList->keys.begin();
+	std::deque<cGZPersistResourceKey>::iterator it = keyList->mKeys.begin();
 	uint32_t recordsCopied = 0;
 
-	while (it != keyList->keys.end())
+	while (it != keyList->mKeys.end())
 	{
 		if (CopyDatabaseRecord(segment, *it, copyFromSegmentToSelf, skipDeletingSourceRecord))
 		{
@@ -444,7 +448,7 @@ uint32_t cGZDBSegmentPackedFile::CopyDatabaseRecords(cIGZPersistDBSegment* segme
 
 uint32_t cGZDBSegmentPackedFile::CopyDatabaseRecords(cIGZString const& path, cIGZPersistResourceKeyFilter* filter, bool copyFromSegmentToSelf, bool skipDeletingSourceRecord)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 
 	cGZDBSegmentPackedFile* otherFile = new cGZDBSegmentPackedFile();
 	otherFile->AddRef();
@@ -467,26 +471,150 @@ uint32_t cGZDBSegmentPackedFile::CopyDatabaseRecords(cIGZString const& path, cIG
 
 bool cGZDBSegmentPackedFile::CompactDatabase(void)
 {
-	// TODO
-	return false;
+	cRZCriticalSectionHolder lock(mCriticalSection);
+
+	bool result = false;
+	if (mCompacted)
+	{
+		return result;
+	}
+
+	mCompacted = true;
+
+	if (mFileAccessFlags & GZFileAccessReadWrite)
+	{
+		if (mHoles.size() == 0)
+		{
+			if (mHeader.holeEntryCount != 0)
+			{
+				FreeSpace(mHeader.holeRecordOffset, mHeader.holeRecordSize);
+				mHeader.holeEntryCount = 0;
+				mHeader.holeRecordOffset = 0;
+				mHeader.holeRecordSize = 0;
+				mShouldWriteHoles = false;
+			}
+			else
+			{
+				result = true;
+			}
+		}
+
+		if (mHoles.size() != 0 && (mFileAccessFlags & GZFileAccessWrite) != 0 && mOpenRecords.size() == 0)
+		{
+			if (mHeader.holeEntryCount != 0)
+			{
+				FreeSpace(mHeader.holeRecordOffset, mHeader.holeRecordSize);
+				mHeader.holeEntryCount = 0;
+				mHeader.holeRecordOffset = 0;
+				mHeader.holeRecordSize = 0;
+				mShouldWriteHoles = false;
+			}
+
+			if (mRecordInfoTable->size() == 0)
+			{
+				mCompressedRecords.clear();
+
+				mHeader.indexEntryCount = 0;
+				mHeader.indexRecordOffset = 0;
+				mHeader.indexTableSize = 0;
+
+				mShouldWriteRecords = false;
+				mFile.SetLength(sizeof(mHeader));
+
+				result = true;
+			}
+			else
+			{
+				cRZString tempNewFileName("TempDBSegmentPackedFile_");
+				cRZString tempOriginalFileName("TempDBSegmentPackedFile_");
+
+				cRZString directory;
+				cRZFile::GetPathDirectory(mPath, directory);
+
+				if (cRZFile::MakeTempFileName(directory, tempNewFileName, NULL))
+				{
+					if (cRZFile::MakeTempFileName(directory, tempOriginalFileName, NULL))
+					{
+						if (cRZFile::FileExists(tempOriginalFileName))
+						{
+							cRZFile::Remove(tempOriginalFileName);
+						}
+
+						cGZDBSegmentPackedFile* newPackedFile = new cGZDBSegmentPackedFile();
+						newPackedFile->AddRef();
+
+						if (newPackedFile->Init())
+						{
+							newPackedFile->SetPath(tempNewFileName);
+							if (newPackedFile->Open(true /* readable */, true /* writable */))
+							{
+								if (CopyDatabaseRecords(newPackedFile, NULL /* filter */, false /* copyFromSegmentToSelf */, true /* skipDeletingSourceRecord */) != -1)
+								{
+									newPackedFile->SetHoleUseFlags(0);
+									if (newPackedFile->Close())
+									{
+										newPackedFile->Shutdown();
+										mHoleUseFlags &= ~DBPFEnableHoleCompaction;
+
+										if (this->Close() && cRZFile::Rename(mPath, tempOriginalFileName))
+										{
+											if (cRZFile::Rename(tempNewFileName, mPath))
+											{
+												result = Open((mFileAccessFlags & GZFileAccessRead) != 0, (mFileAccessFlags & GZFileAccessWrite) != 0);
+											}
+											else
+											{
+												cRZFile::Rename(tempOriginalFileName, mPath);
+											}
+										}
+									}
+								}
+
+								if (newPackedFile->IsOpen())
+								{
+									newPackedFile->Close();
+								}
+							}
+
+							newPackedFile->Shutdown();
+						}
+
+						newPackedFile->Release();
+						if (cRZFile::FileExists(tempOriginalFileName))
+						{
+							cRZFile::Remove(tempOriginalFileName);
+						}
+					}
+
+					if (cRZFile::FileExists(tempNewFileName))
+					{
+						cRZFile::Remove(tempNewFileName);
+					}
+				}
+			}
+		}
+	}
+
+	mCompacted = false;
+	return result;
 }
 
 bool cGZDBSegmentPackedFile::VerifyDatabase(void)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 	return IsOpenInternal();
 }
 
 bool cGZDBSegmentPackedFile::EnableCompressionForAllRecords(bool flag)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 	mCompressAllRecords = flag;
 	return true;
 }
 
 bool cGZDBSegmentPackedFile::EnableCompressionByType(uint32_t type, bool flag)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 	if (flag)
 	{
 		mCompressedTypeIDs.insert(type);
@@ -501,7 +629,7 @@ bool cGZDBSegmentPackedFile::EnableCompressionByType(uint32_t type, bool flag)
 
 bool cGZDBSegmentPackedFile::EnableCompressionByGroup(uint32_t group, bool flag)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 	if (flag)
 	{
 		mCompressedGroupIDs.insert(group);
@@ -516,37 +644,38 @@ bool cGZDBSegmentPackedFile::EnableCompressionByGroup(uint32_t group, bool flag)
 
 bool cGZDBSegmentPackedFile::GetRecordCompressed(cGZPersistResourceKey const& key)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 	return mCompressedRecords.find(key) != mCompressedRecords.end();
 }
 
 void cGZDBSegmentPackedFile::SetRecordCompressed(cGZPersistResourceKey const& key, bool flag, uint32_t size)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 	tCompressedRecordsMap::iterator it = mCompressedRecords.find(key);
+	bool foundExistingRecord = it != mCompressedRecords.end();
+
 	if (flag)
 	{
-		if (it == mCompressedRecords.end())
+		if (foundExistingRecord)
 		{
-			CompressedRecordData record(key, size);
-			mCompressedRecords.insert(std::pair<cGZPersistResourceKey, CompressedRecordData>(key, record));
-			mShouldWriteCompressedRecords = true;
+			it->second = size;
 		}
 		else
 		{
-			it->second.uncompressedSize = size;
+			mCompressedRecords.insert(tCompressedRecordsMap::value_type(key, size));
+			mShouldWriteCompressedRecords = true;
 		}
 	}
-	else if (it != mCompressedRecords.end())
+	else if (foundExistingRecord)
 	{
-		mCompressedRecords.erase(it);
+		mCompressedRecords.erase(key);
 		mShouldWriteCompressedRecords = true;
 	}
 }
 
 uint32_t cGZDBSegmentPackedFile::GetCompressedRecordLength(cGZPersistResourceKey const& key)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 	uint32_t length = -1u;
 
 	if (mCompressedRecords.find(key) != mCompressedRecords.end())
@@ -613,18 +742,19 @@ bool cGZDBSegmentPackedFile::GetFreeSpaceMetrics(uint32_t& holeCount, uint32_t& 
 	holeCount = 0;
 	totalHoleSize = 0;
 
-	if (!IsOpenInternal())
+	if (IsOpenInternal())
 	{
-		return false;
+		tHoleSet::const_iterator end = mHoles.end();
+		for (tHoleSet::const_iterator it = mHoles.begin(); it != end; it++)
+		{
+			++holeCount;
+			totalHoleSize += it->size;
+		}
+
+		return true;
 	}
 
-	for (tHoleSet::iterator it = mHoles.begin(); it != mHoles.end(); it++)
-	{
-		++holeCount;
-		totalHoleSize += it->size;
-	}
-
-	return true;
+	return false;
 }
 
 bool cGZDBSegmentPackedFile::Open(bool readable, bool writable)
@@ -725,7 +855,7 @@ bool cGZDBSegmentPackedFile::Close(void)
 
 bool cGZDBSegmentPackedFile::Flush(void)
 {
-	if ((mFileAccessFlags & GZFileAccessWrite) == 0)
+	if (!IsOpenInternal() || (mFileAccessFlags & GZFileAccessWrite) == 0)
 	{
 		return true;
 	}
@@ -759,22 +889,23 @@ bool cGZDBSegmentPackedFile::SetSegmentID(uint32_t const& id)
 
 uint32_t cGZDBSegmentPackedFile::GetRecordCount(cIGZPersistResourceKeyFilter* filter)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
-	if (filter == NULL)
+	cRZCriticalSectionHolder lock(mCriticalSection);
+	uint32_t count;
+
+	if (filter != NULL)
 	{
-		if (mRecordInfoTable == NULL)
-		{
-			return 0;
-		}
-		else
-		{
-			return mRecordInfoTable->size();
-		}
+		count = GetResourceKeyList(NULL, filter);
+	}
+	else if (mRecordInfoTable != NULL)
+	{
+		count = mRecordInfoTable->size();
 	}
 	else
 	{
-		return GetResourceKeyList(NULL, filter);
+		count = 0;
 	}
+
+	return count;
 }
 
 uint32_t cGZDBSegmentPackedFile::GetResourceKeyList(cIGZPersistResourceKeyList* list, cIGZPersistResourceKeyFilter* filter)
@@ -900,7 +1031,7 @@ int32_t cGZDBSegmentPackedFile::DoGetRecordSize(cGZPersistResourceKey const& key
 		tCompressedRecordsMap::iterator it = mCompressedRecords.find(key);
 		if (it != mCompressedRecords.end())
 		{
-			return it->second.uncompressedSize;
+			return it->second;
 		}
 	}
 	else
@@ -1202,15 +1333,80 @@ uint32_t cGZDBSegmentPackedFile::DoReadRecord(cGZPersistResourceKey const& key, 
 		}
 		else
 		{
-			return compressedIt->second.uncompressedSize;
+			return compressedIt->second;
 		}
 	}
 }
 
 bool cGZDBSegmentPackedFile::DoReadRecord(cGZPersistResourceKey const& key, cIGZString const& filename)
 {
-	// TODO
-	return false;
+	const uint32_t kBufferSize = 1024;
+
+	bool succeeded = false;
+	int32_t size = DoGetRecordSize(key);
+
+	if (size != -1)
+	{
+		char buffer[kBufferSize];
+
+		cRZString directory;
+		cRZFile::GetPathDirectory(filename, directory);
+
+		if (!cRZFile::IsFullPath(directory))
+		{
+			Fullpath(directory, directory);
+		}
+
+		if (!cRZDirectory::DoesDirectoryExist(directory))
+		{
+			cRZDirectory::CreateDirectoryA(directory);
+		}
+
+		cRZFile file(filename);
+		if (file.Open(GZFileAccessWrite, GZFileCreateNewOpenExisting, GZFileShareRead))
+		{
+			cIGZPersistDBRecord* record;
+			if (OpenRecord(key, &record, GZFileAccessRead))
+			{
+				cIGZPersistDBSerialRecord* serialRecord;
+				if (record->QueryInterface(GZIID_cIGZPersistDBSerialRecord, reinterpret_cast<void**>(&serialRecord)))
+				{
+					uint32_t remaining = (uint32_t)size;
+					uint32_t chunkSize = kBufferSize;
+					succeeded = true;
+
+					file.SetLength(0);
+					file.SeekToPosition(0);
+
+					while (succeeded && remaining != 0)
+					{
+						uint32_t bytesToCopy = std::min<uint32_t>(chunkSize, remaining);
+						succeeded = serialRecord->GetFieldVoid(buffer, bytesToCopy);
+
+						if (succeeded)
+						{
+							succeeded = file.Write(buffer, bytesToCopy);
+						}
+
+						remaining -= bytesToCopy;
+					}
+
+					file.Close();
+					CloseRecord(record);
+					serialRecord->Release();
+				}
+
+				record->Release();
+			}
+		}
+
+		if (!succeeded)
+		{
+			cRZFile::Remove(filename);
+		}
+	}
+
+	return succeeded;
 }
 
 bool cGZDBSegmentPackedFile::DoWriteRecord(cGZPersistResourceKey const& key, void* data, uint32_t length)
@@ -1260,7 +1456,7 @@ bool cGZDBSegmentPackedFile::DoWriteRecord(cGZPersistResourceKey const& key, voi
 		RecordDataInfo record(offset, length);
 		if (WriteFileSpan(data, offset, length))
 		{
-			mRecordInfoTable->insert(std::pair<cGZPersistResourceKey, RecordDataInfo>(key, record));
+			mRecordInfoTable->insert(tRecordInfoTable::value_type(key, record));
 			IncrementTypeAndGroupUse(key.type, key.group, true);
 			mShouldWriteRecords = true;
 		}
@@ -1285,13 +1481,124 @@ bool cGZDBSegmentPackedFile::DoWriteRecord(cGZPersistResourceKey const& key, voi
 
 bool cGZDBSegmentPackedFile::DoWriteRecord(cGZPersistResourceKey const& key, cIGZString const& filename)
 {
-	// TODO
-	return false;
+	cRZCriticalSectionHolder lock(mCriticalSection);
+	bool succeeded = false;
+
+	if (IsOpenInternal()
+		&& (mFileAccessFlags & GZFileAccessWrite) != 0
+		&& mOpenRecords.find(key) != mOpenRecords.end())
+	{
+		tRecordInfoTable::iterator infoIt = mRecordInfoTable->find(key);
+		if (infoIt != mRecordInfoTable->end())
+		{
+			uint32_t offset = infoIt->second.offset;
+			uint32_t size = infoIt->second.size;
+
+			IncrementTypeAndGroupUse(key.type, key.group, false);
+			SetRecordCompressed(key, false, 0);
+
+			mRecordInfoTable->erase(infoIt);
+			FreeSpace(offset, size);
+			mShouldWriteRecords = true;
+		}
+
+		cRZFile file(filename);
+		if (file.Open(GZFileAccessRead, GZFileOpenExistingOnly, GZFileShareRead))
+		{
+			int32_t size = file.Length();
+			if (size != 0)
+			{
+				if (ShouldRecordBeCompressed(key, size))
+				{
+					uint8_t* data = new uint8_t[size + 2];
+					uint8_t* compressedData = NULL;
+
+					data[size + 1] = 0;
+					data[size] = 0;
+
+					uint32_t compressedSize = 0;
+					if (file.Read(data, size))
+					{
+						if (ShouldRecordBeCompressed(data, size, compressedData, compressedSize))
+						{
+							uint32_t offset = 0;
+							if (AllocateSpace(offset, compressedSize))
+							{
+								if (WriteFileSpan(compressedData, offset, compressedSize))
+								{
+									IncrementTypeAndGroupUse(key.type, key.group, true);
+									SetRecordCompressed(key, true, size);
+
+									mRecordInfoTable->insert(tRecordInfoTable::value_type(key, RecordDataInfo(offset, compressedSize)));
+									mShouldWriteRecords = true;
+									succeeded = true;
+								}
+								else
+								{
+									FreeSpace(offset, compressedSize);
+								}
+							}
+
+							delete[] compressedData;
+						}
+					}
+
+					delete[] data;
+				}
+
+				if (!succeeded)
+				{
+					uint32_t offset = 0;
+					if (AllocateSpace(offset, size))
+					{
+						uint32_t const kBufferSize = 16384;
+
+						uint32_t bytesRead = 0;
+						uint32_t writeOffset = offset;
+						uint8_t* data = new uint8_t[kBufferSize];
+
+						file.SeekToPosition(0);
+						succeeded = true;
+
+						while (succeeded && bytesRead < size)
+						{
+							uint32_t bytesToRead = (bytesRead + kBufferSize > size) ? (size - bytesRead) : kBufferSize;
+							succeeded = file.Read(data, bytesToRead);
+
+							if (succeeded)
+							{
+								succeeded = WriteFileSpan(data, writeOffset, bytesToRead);
+								bytesRead += bytesToRead;
+								writeOffset += bytesToRead;
+							}
+						}
+
+						if (succeeded)
+						{
+							mRecordInfoTable->insert(tRecordInfoTable::value_type(key, RecordDataInfo(offset, size)));
+							IncrementTypeAndGroupUse(key.type, key.group, true);
+							mShouldWriteRecords = true;
+						}
+						else
+						{
+							FreeSpace(offset, size);
+						}
+
+						delete[] data;
+					}
+				}
+			}
+
+			file.Close();
+		}
+	}
+
+	return succeeded;
 }
 
 bool cGZDBSegmentPackedFile::GetModificationTime(uint32_t& creationTime, uint32_t& modificationTime)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 	if (IsOpenInternal())
 	{
 		creationTime = mHeader.timestampCreated;
@@ -1304,7 +1611,7 @@ bool cGZDBSegmentPackedFile::GetModificationTime(uint32_t& creationTime, uint32_
 
 bool cGZDBSegmentPackedFile::SeekAbsolute(int32_t position)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 	if (!IsOpenInternal())
 	{
 		return false;
@@ -1315,7 +1622,7 @@ bool cGZDBSegmentPackedFile::SeekAbsolute(int32_t position)
 
 bool cGZDBSegmentPackedFile::ReadFileSpan(void* data, uint32_t offset, uint32_t length)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 
 	return IsOpenInternal()
 		&& mFile.SeekToPosition(mStartingOffset + offset) == mStartingOffset + offset
@@ -1324,7 +1631,7 @@ bool cGZDBSegmentPackedFile::ReadFileSpan(void* data, uint32_t offset, uint32_t 
 
 bool cGZDBSegmentPackedFile::ReadFileSpanWithCount(void* data, uint32_t offset, uint32_t& length)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 
 	return IsOpenInternal()
 		&& mFile.SeekToPosition(mStartingOffset + offset) == mStartingOffset + offset
@@ -1333,7 +1640,7 @@ bool cGZDBSegmentPackedFile::ReadFileSpanWithCount(void* data, uint32_t offset, 
 
 bool cGZDBSegmentPackedFile::WriteFileSpan(void const* data, uint32_t offset, uint32_t length)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 
 	return IsOpenInternal()
 		&& (mFileAccessFlags & GZFileAccessWrite) != 0
@@ -1346,7 +1653,7 @@ uint32_t cGZDBSegmentPackedFile::GetDecompressedRecordLength(cGZPersistResourceK
 	tCompressedRecordsMap::iterator it = mCompressedRecords.find(key);
 	if (it != mCompressedRecords.end())
 	{
-		return it->second.uncompressedSize;
+		return it->second;
 	}
 
 	return -1;
@@ -1543,33 +1850,36 @@ bool cGZDBSegmentPackedFile::WriteHoleRecord(void)
 
 bool cGZDBSegmentPackedFile::WriteCompressedSetRecord(void)
 {
-	if ((mFileAccessFlags & GZFileAccessWrite) == 0 || !mShouldWriteCompressedRecords)
+	bool result = false;
+	if ((mFileAccessFlags & GZFileAccessReadWrite) != 0
+		&& (mFileAccessFlags & GZFileAccessWrite) != 0
+		&& mShouldWriteCompressedRecords)
 	{
-		return true;
+		cGZPersistResourceKey key(TypeID_PackedFileCompressedSet, TypeID_PackedFileCompressedSet, InstanceID_PackedFileCompressedSet);
+		DoDeleteRecord(key);
+
+		uint32_t compressedRecordCount = mCompressedRecords.size();
+		uint32_t compressedSetSize = compressedRecordCount * sizeof(CompressedRecordData);
+		CompressedRecordData* compressedRecInfo = new CompressedRecordData[compressedRecordCount];
+		CompressedRecordData* cursor = compressedRecInfo;
+
+		for (tCompressedRecordsMap::iterator it = mCompressedRecords.begin(); it != mCompressedRecords.end(); it++)
+		{
+			cursor->key = it->first;
+			cursor->uncompressedSize = it->second;
+			cursor++;
+		}
+
+		if (DoWriteRecord(key, compressedRecInfo, compressedSetSize))
+		{
+			result = true;
+			mShouldWriteCompressedRecords = false;
+		}
+
+		delete[] compressedRecInfo;
 	}
 
-	cGZPersistResourceKey key(TypeID_PackedFileCompressedSet, TypeID_PackedFileCompressedSet, InstanceID_PackedFileCompressedSet);
-	DoDeleteRecord(key);
-
-	uint32_t compressedRecordCount = mCompressedRecords.size();
-	CompressedRecordData* compressedRecInfo = new CompressedRecordData[compressedRecordCount];
-	CompressedRecordData* cursor = compressedRecInfo;
-	
-	for (tCompressedRecordsMap::iterator it = mCompressedRecords.begin(); it != mCompressedRecords.end(); it++)
-	{
-		cursor->key = it->second.key;
-		cursor->uncompressedSize = it->second.uncompressedSize;
-		cursor++;
-	}
-
-	bool succeeded = DoWriteRecord(key, compressedRecInfo, compressedRecordCount * sizeof(CompressedRecordData));
-	if (succeeded)
-	{
-		mShouldWriteCompressedRecords = false;
-	}
-
-	delete[] compressedRecInfo;
-	return succeeded;
+	return result;
 }
 
 bool cGZDBSegmentPackedFile::WriteRecordInternal(cGZPersistDBSerialRecord* record, cGZPersistResourceKey const& key)
@@ -1674,7 +1984,7 @@ bool cGZDBSegmentPackedFile::WriteRecordInternal(cGZPersistDBSerialRecord* recor
 
 bool cGZDBSegmentPackedFile::CopyDatabaseRecord(cIGZPersistDBSegment* segment, cGZPersistResourceKey const& key, bool copyFromSegmentToSelf, bool skipDeletingSourceRecord)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 	bool succeeded = false;
 
 	if (copyFromSegmentToSelf)
@@ -2118,7 +2428,7 @@ bool cGZDBSegmentPackedFile::ReadCompressedSetRecord(void)
 	CompressedRecordData* cursor = reinterpret_cast<CompressedRecordData*>(data);
 	for (uint32_t i = 0; i < recordCount; i++)
 	{
-		mCompressedRecords.insert(std::pair<cGZPersistResourceKey, CompressedRecordData>(cursor->key, *cursor));
+		mCompressedRecords.insert(tCompressedRecordsMap::value_type(cursor->key, cursor->uncompressedSize));
 		cursor++;
 	}
 

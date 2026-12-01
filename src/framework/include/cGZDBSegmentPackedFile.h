@@ -258,14 +258,14 @@ protected:
 	struct ResourceKeyHash
 	{
 	public:
-		size_t operator()(cGZPersistResourceKey const key) const { return key.type; }
+		size_t operator()(cGZPersistResourceKey const key) const { return key.instance; }
 	};
 
 protected:
 	typedef std::hash_map<cGZPersistResourceKey, RecordDataInfo, ResourceKeyHash> tRecordInfoTable;
 	typedef std::map<cGZPersistResourceKey, cGZPersistDBSerialRecord*> tOpenRecordMap;
 	typedef std::hash_map<uint32_t, int> tUseCountMap;
-	typedef std::hash_map<cGZPersistResourceKey, CompressedRecordData, ResourceKeyHash> tCompressedRecordsMap;
+	typedef std::hash_map<cGZPersistResourceKey, uint32_t, ResourceKeyHash> tCompressedRecordsMap;
 	typedef std::set<HoleRecord> tHoleSet;
 
 protected:

@@ -41,22 +41,26 @@ cGZDBSerialRecordAsIGZFile::~cGZDBSerialRecordAsIGZFile()
 
 bool cGZDBSerialRecordAsIGZFile::QueryInterface(GZIID iid, void** outPtr)
 {
-	if (iid = GZIID_cIGZDBSerialRecordAsIGZFile || iid == GZIID_cIGZUnknown)
+	switch (iid)
 	{
+	case GZIID_cIGZDBSerialRecordAsIGZFile:
 		*outPtr = static_cast<cIGZDBSerialRecordAsIGZFile*>(this);
-		AddRef();
-		return true;
-	}
-	else if (iid == GZIID_cIGZFile)
-	{
+		break;
+
+	case GZIID_cIGZFile:
 		*outPtr = static_cast<cIGZFile*>(this);
-		AddRef();
-		return true;
-	}
-	else
-	{
+		break;
+
+	case GZIID_cIGZUnknown:
+		*outPtr = static_cast<cIGZUnknown*>(static_cast<cIGZDBSerialRecordAsIGZFile*>(this));
+		break;
+
+	default:
 		return false;
 	}
+
+	AddRef();
+	return true;
 }
 
 uint32_t cGZDBSerialRecordAsIGZFile::AddRef(void)
@@ -123,6 +127,7 @@ bool cGZDBSerialRecordAsIGZFile::IsOpen(void) const
 
 bool cGZDBSerialRecordAsIGZFile::Close(void)
 {
+	bool result = false;
 	if (record != NULL)
 	{
 		cIGZPersistDBRecord* persistDBRecord = record->AsIGZPersistDBRecord();
@@ -131,40 +136,41 @@ bool cGZDBSerialRecordAsIGZFile::Close(void)
 		record->Release();
 		record = NULL;
 
-		return true;
+		result = true;
 	}
 
-	return false;
+	return result;
 }
 
 int32_t cGZDBSerialRecordAsIGZFile::Position(void)
 {
-	if (record == NULL)
+	if (record != NULL)
 	{
-		return -1;
+		return record->AsIGZPersistDBRecord()->GetPosition();
 	}
 
-	return record->AsIGZPersistDBRecord()->GetPosition();
+	return -1;
 }
 
 int32_t cGZDBSerialRecordAsIGZFile::Length(void)
 {
-	if (record == NULL)
+	uint32_t size = 0;
+	if (record != NULL)
 	{
-		return 0;
+		size = record->AsIGZPersistDBRecord()->GetSize();
 	}
 
-	return record->AsIGZPersistDBRecord()->GetSize();
+	return size;
 }
 
 bool cGZDBSerialRecordAsIGZFile::SetLength(uint32_t length)
 {
-	if (record == NULL)
+	if (record != NULL)
 	{
-		return false;
+		return record->AsIGZPersistDBRecord()->SetSize(length);
 	}
 
-	return record->AsIGZPersistDBRecord()->SetSize(length);
+	return false;
 }
 
 int32_t cGZDBSerialRecordAsIGZFile::SeekToBegin(void)
@@ -179,15 +185,13 @@ int32_t cGZDBSerialRecordAsIGZFile::SeekToBegin(void)
 
 int32_t cGZDBSerialRecordAsIGZFile::SeekToEnd(void)
 {
-	if (record == NULL)
+	if (record != NULL)
 	{
-		return -1;
-	}
-
-	int32_t size = record->GetSize();
-	if (size != -1 && record->SeekAbsolute(size))
-	{
-		return size;
+		uint32_t size = record->GetSize();
+		if (size != 0 && record->SeekAbsolute(size))
+		{
+			return size;
+		}
 	}
 
 	return -1;
@@ -215,25 +219,26 @@ int32_t cGZDBSerialRecordAsIGZFile::SeekToPosition(int32_t position)
 
 int32_t cGZDBSerialRecordAsIGZFile::Seek(int32_t offset, int32_t mode)
 {
-	if (record == NULL)
+	if (record != NULL)
 	{
-		return -1;
-	}
-
-	if (mode == GZSeekFromBegin)
-	{
-		return SeekToPosition(offset);
-	}
-	else if (mode == GZSeekFromCurrent)
-	{
-		return SeekToRelativePosition(offset);
-	}
-	else if (mode == GZSeekFromEnd)
-	{
-		size_t size = record->GetSize();
-		if (size != 0)
+		switch (mode)
 		{
-			return SeekToPosition(size + offset);
+		case GZSeekFromBegin:
+			return SeekToPosition(offset);
+
+		case GZSeekFromCurrent:
+			return SeekToRelativePosition(offset);
+
+		case GZSeekFromEnd:
+			{
+				uint32_t size = record->GetSize();
+				if (size != 0)
+				{
+					return SeekToPosition(size + offset);
+				}
+
+				break;
+			}
 		}
 	}
 
@@ -242,56 +247,55 @@ int32_t cGZDBSerialRecordAsIGZFile::Seek(int32_t offset, int32_t mode)
 
 bool cGZDBSerialRecordAsIGZFile::Read(void* data, uint32_t byteCount)
 {
-	if (record == NULL)
+	if (record != NULL)
 	{
-		return 0;
+		return record->GetFieldVoid(data, byteCount);
 	}
 
-	return record->GetFieldVoid(data, byteCount);
+	return false;
 }
 
 bool cGZDBSerialRecordAsIGZFile::ReadWithCount(void* data, uint32_t& byteCount)
 {
-	if (record == NULL)
+	if (record != NULL)
 	{
-		return false;
+		uint32_t position = record->GetPosition();
+		uint32_t size = record->GetSize();
+
+		if (position + byteCount > size)
+		{
+			byteCount = size - position;
+		}
+
+		return record->GetFieldVoid(data, byteCount);
 	}
 
-	uint32_t position = record->GetPosition();
-	uint32_t size = record->GetSize();
-
-	if (size < position + byteCount)
-	{
-		byteCount = size - position;
-	}
-
-	return record->GetFieldVoid(data, byteCount);
+	return false;
 }
 
 bool cGZDBSerialRecordAsIGZFile::Write(void const* data, uint32_t byteCount)
 {
-	if (record == NULL)
+	if (record != NULL)
 	{
-		return 0;
+		return record->SetFieldVoid(data, byteCount);
 	}
 
-	return record->SetFieldVoid(data, byteCount);
+	return false;
 }
 
 bool cGZDBSerialRecordAsIGZFile::WriteWithCount(void const* data, uint32_t& byteCount)
 {
-	if (record == NULL)
+	if (record != NULL)
 	{
-		return false;
+		if (!record->SetFieldVoid(data, byteCount))
+		{
+			byteCount = 0;
+		}
+
+		return true;
 	}
 
-	bool result = record->SetFieldVoid(data, byteCount);
-	if (!result)
-	{
-		byteCount = 0;
-	}
-
-	return true;
+	return false;
 }
 
 bool cGZDBSerialRecordAsIGZFile::Flush(void)
@@ -356,23 +360,23 @@ bool cGZDBSerialRecordAsIGZFile::GetOpenModes(uint32_t& accessFlags, uint32_t& c
 	createMode = GZFileCreateNewOpenExisting;
 	shareFlags = GZFileShareRead;
 
-	if (record == NULL)
+	if (record != NULL)
 	{
-		return false;
+		uint32_t recordFlags = record->AsIGZPersistDBRecord()->GetAccessFlags();
+		if (recordFlags & GZFileAccessRead)
+		{
+			accessFlags |= GZFileAccessRead;
+		}
+
+		if (recordFlags & GZFileAccessWrite)
+		{
+			accessFlags |= GZFileAccessWrite;
+		}
+
+		return true;
 	}
 
-	uint32_t recordFlags = record->AsIGZPersistDBRecord()->GetAccessFlags();
-	if (recordFlags & GZFileAccessRead)
-	{
-		accessFlags |= GZFileAccessRead;
-	}
-
-	if (recordFlags & GZFileAccessWrite)
-	{
-		accessFlags |= GZFileAccessWrite;
-	}
-
-	return true;
+	return false;
 }
 
 void cGZDBSerialRecordAsIGZFile::GetBuffering(uint32_t& readBufferSize, uint32_t& writeBufferSize)

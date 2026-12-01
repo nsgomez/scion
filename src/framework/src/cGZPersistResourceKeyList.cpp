@@ -19,8 +19,8 @@
 #include "cGZPersistResourceKeyList.h"
 
 cGZPersistResourceKeyList::cGZPersistResourceKeyList(void) :
-	refCount(0),
-	keys()
+	mRefCount(0),
+	mKeys()
 {
 }
 
@@ -50,25 +50,25 @@ bool cGZPersistResourceKeyList::QueryInterface(GZIID iid, void** outPtr)
 
 uint32_t cGZPersistResourceKeyList::AddRef()
 {
-	return ++refCount;
+	return ++mRefCount;
 }
 
 uint32_t cGZPersistResourceKeyList::Release()
 {
-	if (refCount < 2)
+	if (mRefCount < 2)
 	{
 		delete this;
 		return 0;
 	}
 	else
 	{
-		return --refCount;
+		return --mRefCount;
 	}
 }
 
 bool cGZPersistResourceKeyList::Insert(cGZPersistResourceKey const& key)
 {
-	keys.push_back(key);
+	mKeys.push_back(key);
 	return true;
 }
 
@@ -80,10 +80,10 @@ bool cGZPersistResourceKeyList::Insert(cIGZPersistResourceKeyList const& list)
 
 bool cGZPersistResourceKeyList::Erase(cGZPersistResourceKey const& key)
 {
-	ResourceKeyDeque::iterator it = std::find(keys.begin(), keys.end(), key);
-	if (it != keys.end())
+	ResourceKeyDeque::iterator it = std::find(mKeys.begin(), mKeys.end(), key);
+	if (it != mKeys.end())
 	{
-		keys.erase(it);
+		mKeys.erase(it);
 	}
 
 	return true;
@@ -91,13 +91,13 @@ bool cGZPersistResourceKeyList::Erase(cGZPersistResourceKey const& key)
 
 bool cGZPersistResourceKeyList::EraseAll(void)
 {
-	keys.clear();
+	mKeys.clear();
 	return true;
 }
 
 void cGZPersistResourceKeyList::EnumKeys(tKeyListIterator fn, void* context) const
 {
-	for (ResourceKeyDeque::const_iterator it = keys.begin(); it != keys.end(); it++)
+	for (ResourceKeyDeque::const_iterator it = mKeys.begin(); it != mKeys.end(); it++)
 	{
 		fn((*it), context);
 	}
@@ -105,18 +105,18 @@ void cGZPersistResourceKeyList::EnumKeys(tKeyListIterator fn, void* context) con
 
 bool cGZPersistResourceKeyList::IsPresent(cGZPersistResourceKey const& key)
 {
-	ResourceKeyDeque::iterator it = std::find(keys.begin(), keys.end(), key);
-	return it != keys.end();
+	ResourceKeyDeque::iterator it = std::find(mKeys.begin(), mKeys.end(), key);
+	return it != mKeys.end();
 }
 
 uint32_t cGZPersistResourceKeyList::Size(void) const
 {
-	return keys.size();
+	return mKeys.size();
 }
 
 cGZPersistResourceKey cGZPersistResourceKeyList::GetKey(uint32_t index) const
 {
-	ResourceKeyDeque::const_iterator it = keys.begin();
+	ResourceKeyDeque::const_iterator it = mKeys.begin();
 	it += index;
 	return *it;
 }
@@ -124,5 +124,5 @@ cGZPersistResourceKey cGZPersistResourceKeyList::GetKey(uint32_t index) const
 void cGZPersistResourceKeyList::InsertKeyCallback(cGZPersistResourceKey const& key, void* context)
 {
 	cGZPersistResourceKeyList* self = reinterpret_cast<cGZPersistResourceKeyList*>(context);
-	self->keys.push_back(key);
+	self->mKeys.push_back(key);
 }

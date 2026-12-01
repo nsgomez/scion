@@ -53,7 +53,8 @@ protected:
 	static void InsertKeyCallback(cGZPersistResourceKey const& key, void* context);
 
 	typedef std::deque<cGZPersistResourceKey> ResourceKeyDeque;
+	ResourceKeyDeque::iterator mUnusedIterator; // FUTURE: why is this here?
 
-	uint32_t refCount;
-	ResourceKeyDeque keys;
+	uint32_t mRefCount;
+	ResourceKeyDeque mKeys;
 };

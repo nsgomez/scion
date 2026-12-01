@@ -105,12 +105,12 @@ bool cGZDBSegmentDirectoryFiles::QueryInterface(GZIID iid, void** outPtr)
 
 uint32_t cGZDBSegmentDirectoryFiles::AddRef()
 {
-	return RZThreadSafeAdd(reinterpret_cast<volatile int32_t*>(&refCount), 1);
+	return RZThreadSafeAdd(reinterpret_cast<volatile int32_t*>(&mRefCount), 1);
 }
 
 uint32_t cGZDBSegmentDirectoryFiles::Release()
 {
-	uint32_t newRefCount = RZThreadSafeAdd(reinterpret_cast<volatile int32_t*>(&refCount), -1);
+	uint32_t newRefCount = RZThreadSafeAdd(reinterpret_cast<volatile int32_t*>(&mRefCount), -1);
 	if (newRefCount > 0)
 	{
 		return newRefCount;
@@ -385,7 +385,7 @@ bool cGZDBSegmentDirectoryFiles::GenerateNewKey(uint32_t type, cGZPersistResourc
 
 uint32_t cGZDBSegmentDirectoryFiles::EnumerateRecordFiles(cIGZString** names, uint32_t maxCount)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 	uint32_t count = 0;
 
 	if (names != NULL)

@@ -21,8 +21,8 @@
 #include "cRZCriticalSectionHolder.h"
 
 cGZPersistDBSegment::cGZPersistDBSegment(void) :
-	refCount(0),
-	criticalSection()
+	mRefCount(0),
+	mCriticalSection()
 {
 }
 
@@ -51,23 +51,23 @@ bool cGZPersistDBSegment::QueryInterface(GZIID iid, void** outPtr)
 
 uint32_t cGZPersistDBSegment::AddRef(void)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
-	return ++refCount;
+	cRZCriticalSectionHolder lock(mCriticalSection);
+	return ++mRefCount;
 }
 
 uint32_t cGZPersistDBSegment::Release(void)
 {
-	criticalSection.Lock();
+	mCriticalSection.Lock();
 	uint32_t retVal;
 
-	if (refCount > 1)
+	if (mRefCount > 1)
 	{
-		retVal = --refCount;
-		criticalSection.Unlock();
+		retVal = --mRefCount;
+		mCriticalSection.Unlock();
 	}
 	else
 	{
-		criticalSection.Unlock();
+		mCriticalSection.Unlock();
 		FinalRelease();
 		retVal = 0;
 	}
@@ -77,13 +77,13 @@ uint32_t cGZPersistDBSegment::Release(void)
 
 bool cGZPersistDBSegment::Lock(void)
 {
-	criticalSection.Lock();
+	mCriticalSection.Lock();
 	return true;
 }
 
 bool cGZPersistDBSegment::Unlock(void)
 {
-	criticalSection.Unlock();
+	mCriticalSection.Unlock();
 	return true;
 }
 
@@ -99,31 +99,31 @@ uint32_t cGZPersistDBSegment::GetResourceKeyList(cIGZPersistResourceKeyList& lis
 
 bool cGZPersistDBSegment::TestForRecord(cGZPersistResourceKey const& key)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 	return DoTestForRecord(key);
 }
 
 int32_t cGZPersistDBSegment::GetRecordSize(cGZPersistResourceKey const& key)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 	return DoGetRecordSize(key);
 }
 
 bool cGZPersistDBSegment::OpenRecord(cGZPersistResourceKey const& key, cIGZPersistDBRecord** out, uint32_t flags)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 	return DoOpenRecord(key, out, flags);
 }
 
 bool cGZPersistDBSegment::CreateNewRecord(cGZPersistResourceKey const& key, cIGZPersistDBRecord** out)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 	return DoCreateNewRecord(key, out);
 }
 
 bool cGZPersistDBSegment::CloseRecord(cIGZPersistDBRecord* record)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 	return DoCloseRecord(record);
 }
 
@@ -141,7 +141,7 @@ bool cGZPersistDBSegment::CloseRecord(cIGZPersistDBRecord** recordPtr)
 
 bool cGZPersistDBSegment::AbortRecord(cIGZPersistDBRecord* record)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 	return DoAbortRecord(record);
 }
 
@@ -159,19 +159,19 @@ bool cGZPersistDBSegment::AbortRecord(cIGZPersistDBRecord** recordPtr)
 
 bool cGZPersistDBSegment::DeleteRecord(cGZPersistResourceKey const& key)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 	return DoDeleteRecord(key);
 }
 
 uint32_t cGZPersistDBSegment::ReadRecord(cGZPersistResourceKey const& key, void* data, uint32_t& length)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 	return DoReadRecord(key, data, length);
 }
 
 bool cGZPersistDBSegment::WriteRecord(cGZPersistResourceKey const& key, void* data, uint32_t length)
 {
-	cRZCriticalSectionHolder lock(criticalSection);
+	cRZCriticalSectionHolder lock(mCriticalSection);
 	return DoWriteRecord(key, data, length);
 }
 

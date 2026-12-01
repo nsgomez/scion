@@ -41,7 +41,7 @@ public:
 	virtual bool TestForRecord(cGZPersistResourceKey const& key);
 	virtual int32_t GetRecordSize(cGZPersistResourceKey const& key);
 
-	virtual bool OpenRecord(cGZPersistResourceKey const& key, cIGZPersistDBRecord** out, uint32_t);
+	virtual bool OpenRecord(cGZPersistResourceKey const& key, cIGZPersistDBRecord** out, uint32_t accessFlags);
 	virtual bool CreateNewRecord(cGZPersistResourceKey const& key, cIGZPersistDBRecord** out);
 
 	virtual bool CloseRecord(cIGZPersistDBRecord* record);
@@ -68,6 +68,6 @@ public:
 	virtual bool DoWriteRecord(cGZPersistResourceKey const& key, void* data, uint32_t length) = 0;
 
 protected:
-	uint32_t refCount;
-	cRZCriticalSection criticalSection;
+	uint32_t mRefCount;
+	cRZCriticalSection mCriticalSection;
 };

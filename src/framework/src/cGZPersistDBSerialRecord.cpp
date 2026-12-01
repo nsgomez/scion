@@ -78,12 +78,12 @@ bool cGZPersistDBSerialRecord::QueryInterface(GZIID iid, void** outPtr)
 	}
 }
 
-uint32_t cGZPersistDBSerialRecord::AddRef(void)
+uint32_t cGZPersistDBSerialRecord::AddRef()
 {
 	return ++refCount;
 }
 
-uint32_t cGZPersistDBSerialRecord::Release(void)
+uint32_t cGZPersistDBSerialRecord::Release()
 {
 	if (refCount < 2)
 	{
@@ -96,7 +96,7 @@ uint32_t cGZPersistDBSerialRecord::Release(void)
 	}
 }
 
-cIGZPersistDBRecord* cGZPersistDBSerialRecord::AsIGZPersistDBRecord(void)
+cIGZPersistDBRecord* cGZPersistDBSerialRecord::AsIGZPersistDBRecord()
 {
 	return static_cast<cIGZPersistDBRecord*>(this);
 }
@@ -795,7 +795,7 @@ bool cGZPersistDBSerialRecord::SeekRelative(int32_t offset)
 	return false;
 }
 
-cGZPersistResourceKey cGZPersistDBSerialRecord::GetKey(void)
+cGZPersistResourceKey cGZPersistDBSerialRecord::GetKey()
 {
 	return mKey;
 }
@@ -825,24 +825,14 @@ bool cGZPersistDBSerialRecord::SetFieldVoid(void const* data, uint32_t count, ui
 	return SetFieldVoid(data, count * elemSize);
 }
 
-bool cGZPersistDBSerialRecord::GetError(void) const
+bool cGZPersistDBSerialRecord::GetError() const
 {
 	return false;
 }
 
-void cGZPersistDBSerialRecord::Flush(void)
+void cGZPersistDBSerialRecord::Flush()
 {
 	return;
-}
-
-bool cGZPersistDBSerialRecord::SetRZCharStr(char const* str)
-{
-	return SetFieldString(cRZString(str));
-}
-
-bool cGZPersistDBSerialRecord::SetGZStr(cIGZString const& str)
-{
-	return SetFieldString(str);
 }
 
 cIGZOStream& cGZPersistDBSerialRecord::operator<< (char const* str)
@@ -854,16 +844,6 @@ cIGZOStream& cGZPersistDBSerialRecord::operator<< (cIGZString const& str)
 {
 	SetFieldString(str);
 	return *static_cast<cIGZOStream*>(this);
-}
-
-bool cGZPersistDBSerialRecord::GetRZCharStr(char* buffer, uint32_t size)
-{
-	return false;
-}
-
-bool cGZPersistDBSerialRecord::GetGZStr(cIGZString& out)
-{
-	return GetFieldString(out);
 }
 
 cIGZIStream& cGZPersistDBSerialRecord::operator>> (cIGZString& str)
